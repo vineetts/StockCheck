@@ -1,0 +1,11 @@
+.env
+var/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+tests/contract/phase_benchmark_results.csv
