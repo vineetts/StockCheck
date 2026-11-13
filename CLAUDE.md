@@ -29,6 +29,6 @@ This repo builds the Stock Analyser described in `SPEC.md`. Read it fully before
 
 ## Commands (to be created in Phase 1)
 
-- `streamlit run app/ui/main.py`: run the app
+- `python -m app` (or `streamlit run app/ui/main.py` from the repo root): run the app, localhost only
 - `python -m app.alerts.scheduler run [--digest]`: scheduled check
 - `pytest`: offline test suite; `pytest -m live`: opt-in live data contract tests

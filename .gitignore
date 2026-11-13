@@ -9,3 +9,5 @@ __pycache__/
 .venv/
 *.egg-info/
 tests/contract/phase_benchmark_results.csv
+build/
+dist/

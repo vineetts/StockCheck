@@ -1,0 +1,11 @@
+# Keep the app on this machine only (SPEC §1.3: local-first). Anyone who can reach an exposed
+# port would see and could change your portfolio: there is no login.
+[server]
+address = "localhost"
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

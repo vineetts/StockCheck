@@ -35,15 +35,19 @@ and say that the cross-check was skipped. Secrets stay in `.env`; they are never
 ## Run
 
 ```bash
-streamlit run app/ui/main.py
+python -m app
 ```
 
-Pick a market, type a ticker (`BHP`, `AAPL`, `BRK.B`), a full Yahoo symbol (`SHEL.L`, `7203.T`) or a
+(or `streamlit run app/ui/main.py` from the project folder). Pick a market, type a ticker (`BHP`, `AAPL`, `BRK.B`), a full Yahoo symbol (`SHEL.L`, `7203.T`) or a
 company name, optionally add peer tickers, then press **Analyse**. Fetching runs in the background;
 the page shows progress. Every automatic value (phase, assumptions, fair multiples, method weights,
 area weights, area scores, the Buy threshold) can be overridden in the sidebar or on its tab.
 
 The database lives in `var/stock_analyser.db` (override with `STOCK_ANALYSER_DB`).
+
+The app listens on `localhost` only (`python -m app`, or `.streamlit/config.toml` when started from the project folder; the page shows a red warning if it is ever reachable from the network). It has no login, so do not change
+`server.address` to expose it on a network: anyone who can reach it could see and change your
+portfolio. To use it from another device, tunnel instead, e.g. `ssh -L 8501:localhost:8501 you@your-machine`.
 
 ## Portfolio performance (SPEC §19)
 

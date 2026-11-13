@@ -15,6 +15,12 @@ from app.ui import analyse, performance  # noqa: E402
 
 st.set_page_config(page_title="Stock Analyser", page_icon="📊", layout="wide")
 
+LOCAL = {"localhost", "127.0.0.1", "::1"}
+if (st.get_option("server.address") or "") not in LOCAL:
+    st.error("**This app is reachable from your network, and it has no login.** Anyone who can reach this "
+             "machine can see and change your portfolio. Stop it and start it with `python -m app` "
+             "(or `streamlit run app/ui/main.py` from the project folder), which listens on localhost only.")
+
 
 @st.cache_resource
 def services() -> Services:
