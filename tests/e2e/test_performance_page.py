@@ -79,4 +79,6 @@ def test_unknown_ticker_is_excluded_not_invented(svc):
                          Trade("NOPE.AX", "2024-01-02", "BUY", 1, 1.0, 0, "AUD")])
     at = run(svc)
     assert not at.exception
-    assert any("NOPE.AX" in w.value and "left out" in w.value for w in at.warning)
+    import re
+    shown = [re.sub(r"\\(.)", r"\1", w.value) for w in at.warning]  # AppTest returns the escaped Markdown source
+    assert any("NOPE.AX" in w and "left out" in w for w in shown)
