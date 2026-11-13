@@ -77,7 +77,7 @@ def test_phase_override_changes_result(svc):
     at.selectbox(key="ACME:phase").set_value("5").run()
     assert not at.exception
     after = next(m.value for m in at.metric if m.label == "Phase")
-    assert after.startswith("5.") and after != before
+    assert after == "5 of 5" and after != before
     assert "overridden" in str(next(m for m in at.metric if m.label == "Phase").delta)
 
 

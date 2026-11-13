@@ -63,9 +63,9 @@ def test_performance_with_trades_and_whatif(svc):
     first = {}
     for m in at.metric:  # the portfolio summary comes first; what-if cards follow
         first.setdefault(m.label, m.value)
-    assert first["Total return"] == "500 AUD"  # 240 + 260 on the hand-calculated fixtures
-    assert first["Dividends"] == "50 AUD"
-    assert [m.value for m in at.metric if m.label == "Total return"][1] == "250 AUD"  # the what-if
+    assert first["Total return"] == "$500"  # 240 + 260 on the hand-calculated fixtures
+    assert first["Dividends"] == "$50"
+    assert [m.value for m in at.metric if m.label == "Total return"][1] == "$250"  # the what-if
     at.selectbox(key="perf_by").set_value("region").run()
     assert not at.exception
     at.radio(key="perf_mode").set_value("Financial year").run()

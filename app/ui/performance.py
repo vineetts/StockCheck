@@ -22,8 +22,11 @@ DISCLAIMER = ("Decision aid, not financial or tax advice. Past performance is no
 NONE = "— not in file —"
 
 
-def money(x, ccy="AUD"):
-    return fmt.money(x, ccy, 0) if x is not None else fmt.NA
+def money(x):
+    """Whole dollars, compact enough for metric tiles (the page states that amounts are AUD)."""
+    if x is None:
+        return fmt.NA
+    return f"-${abs(x):,.0f}" if x < 0 else f"${x:,.0f}"
 
 
 def render(svc: Services):
@@ -132,7 +135,9 @@ def upload_flow(svc: Services, up, existing: list[Trade]):
         mapping[fld] = None if choice == NONE else choice
     res = parse_trades(df, mapping, default_market, dayfirst, up.name, svc.cfg["performance"]["max_upload_rows"])
     new, dup = dedupe(res.trades, existing)
-    st.markdown(f"**{len(res.trades)} trades read**, {len(res.errors)} rows with errors, "
+    def n(k, word):
+        return f"{k} {word}{'' if k == 1 else 's'}"
+    st.markdown(f"**{n(len(res.trades), 'trade')} read**, {n(len(res.errors), 'row')} with errors, "
                 f"{dup} already imported (skipped).")
     for w in res.warnings:
         st.warning(w)
@@ -249,7 +254,7 @@ def tab_performance(svc: Services, trades: list[Trade], whatifs: list[WhatIf], m
     sm = cfg["performance"]["fy_start_month"]
     s, e, label = period_picker(first, today, sm)
     p = P.performance(port, s, e, cfg=cfg)
-    st.markdown(f"#### {label}: {p.start.date()} to {p.end.date()}")
+    st.markdown(f"#### {label}: {p.start.date()} to {p.end.date()} · amounts in AUD")
     summary_metrics(p)
     df = P.value_series(port, s, e)
     if not df.empty:

@@ -304,8 +304,9 @@ def header(a: Analysis):
         st.error("**Blocked.** " + " ".join(a.gate1.block_reasons))
     c = st.columns(5)
     metric(c[0], "Price", co.price, help_extra=f"As of {co.price.prov.as_of}")
-    c[1].metric("Phase", f"{a.phase.phase}. {a.phase.name}" if a.phase.phase else "Unknown",
-                f"confidence {a.phase.confidence}" + (" · overridden" if a.phase.overridden else ""), delta_color="off")
+    c[1].metric("Phase", f"{a.phase.phase} of 5" if a.phase.phase else "Unknown",
+                (f"{a.phase.name} · " if a.phase.phase else "") + f"confidence {a.phase.confidence}"
+                + (" · overridden" if a.phase.overridden else ""), delta_color="off")
     metric(c[2], "Business score", a.business.value, fmt.score(a.business.value.value))
     metric(c[3], "Valuation score", a.call.score, fmt.score(a.call.score.value))
     c[4].metric("Decision", a.decision.decision + (" · Low confidence" if a.decision.low_confidence else ""))
