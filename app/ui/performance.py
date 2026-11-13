@@ -119,7 +119,7 @@ def upload_flow(svc: Services, up, existing: list[Trade]):
         return
     cols = list(df.columns)
     auto = detect_mapping(cols)
-    st.caption(f"{len(df)} rows, columns: {', '.join(cols)}")
+    st.caption(fmt.plain(f"{len(df)} rows, columns: {', '.join(cols)}"))
     c1, c2 = st.columns(2)
     names = {m.key: m.name for m in registry.MARKETS.values()}
     default_market = c1.selectbox("Market for rows without one", list(names), format_func=lambda k: names[k],
@@ -140,7 +140,7 @@ def upload_flow(svc: Services, up, existing: list[Trade]):
     st.markdown(f"**{n(len(res.trades), 'trade')} read**, {n(len(res.errors), 'row')} with errors, "
                 f"{dup} already imported (skipped).")
     for w in res.warnings:
-        st.warning(w)
+        st.warning(fmt.plain(w))
     if res.errors:
         st.error("Rows that could not be read:")
         st.dataframe(pd.DataFrame([{"Line": e.line or "", "Problem": e.message} for e in res.errors]),
@@ -247,7 +247,7 @@ def tab_performance(svc: Services, trades: list[Trade], whatifs: list[WhatIf], m
         return
     port = P.build_portfolio(all_trades, mh, today)
     for sym, why in port.excluded.items():
-        st.warning(f"**{sym}** left out: {why}. Totals exclude it.")
+        st.warning(f"**{fmt.plain(sym)}** left out: {fmt.plain(why)}. Totals exclude it.")
     if not port.holdings:
         return
     first = min(h.first_date for h in port.holdings.values()).date()
@@ -327,10 +327,10 @@ def tab_whatif(svc: Services, whatifs: list[WhatIf], mh):
     for w in whatifs:
         r = run_whatif(w, mh, svc.cfg)
         with st.container(border=True):
-            head = f"**{w.symbol}** bought {w.buy_date}" + (f", sold {w.sell_date}" if w.sell_date else "")
+            head = f"**{fmt.plain(w.symbol)}** bought {w.buy_date}" + (f", sold {w.sell_date}" if w.sell_date else "")
             st.markdown(head)
             if not r.ok:
-                st.warning(f"Not available: {r.reason}")
+                st.warning(f"Not available: {fmt.plain(r.reason)}")
             else:
                 p = r.perf
                 c = st.columns(5)

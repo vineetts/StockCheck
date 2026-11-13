@@ -236,7 +236,8 @@ def render(svc: Services):
     if res.fetched is None:
         st.error(res.resolution.message or "Could not resolve that ticker.")
         if res.resolution.candidates:
-            st.write("Candidates:", ", ".join(f"{c['symbol']} ({c.get('name', '')})" for c in res.resolution.candidates))
+            st.markdown("Candidates: " + ", ".join(fmt.plain(f"{c['symbol']} ({c.get('name', '')})")
+                                                    for c in res.resolution.candidates))
         return
 
     fetched = res.fetched
@@ -297,8 +298,9 @@ def poll(svc: Services, job_id: str):
 
 def header(a: Analysis):
     co = a.company
-    st.subheader(f"{co.name} ({co.symbol})")
-    st.caption(", ".join(x for x in (co.sector, co.industry, a.market.name, f"prices in {co.currency}") if x)
+    st.subheader(fmt.plain(f"{co.name} ({co.symbol})"))
+    st.caption(fmt.plain(", ".join(x for x in (co.sector, co.industry, a.market.name, f"prices in {co.currency}")
+                                   if x))
                + " · Not saved (saving arrives in Phase 2)")
     if a.gate1.blocked:
         st.error("**Blocked.** " + " ".join(a.gate1.block_reasons))
@@ -335,7 +337,7 @@ def tab_business(a: Analysis):
                   key=_k(a.symbol, "sentence"))
     if a.company.summary:
         with st.expander("Company description (Yahoo)"):
-            st.write(a.company.summary)
+            st.markdown(fmt.plain(a.company.summary))
     df = series_frame({"Revenue": a.company.s("revenue"), "Operating income": a.company.s("operating_income")}, 1e-6)
     bar_chart(df, f"{a.company.currency} millions")
 

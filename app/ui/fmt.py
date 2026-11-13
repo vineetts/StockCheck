@@ -1,9 +1,20 @@
 """Formatting helpers for the UI. Missing values always read "not available"."""
 from __future__ import annotations
 
+import re
+
 from app.data.provenance import Figure
 
 NA = "not available"
+
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~$:])")
+
+
+def plain(text) -> str:
+    """Escape Markdown so text from outside sources (Yahoo, uploaded files) shows as written: no links,
+    images, HTML, LaTeX or Streamlit colour/icon directives. Use for every external string rendered
+    through st.markdown, st.write, st.caption, st.subheader, st.warning and the like."""
+    return _MD_SPECIAL.sub(r"\\\1", "" if text is None else str(text))
 
 
 def pct(x, d=1, signed=False):

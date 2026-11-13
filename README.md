@@ -25,7 +25,8 @@ Python 3.11 or newer.
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements-dev.lock   # exact, hash-checked versions
+pip install --no-deps -e .
 cp .env.example .env               # then set SEC_USER_AGENT="Your Name you@example.com"
 ```
 
