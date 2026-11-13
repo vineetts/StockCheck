@@ -16,6 +16,7 @@ Thresholds, scoring and all other methods are this tool's own.
 | 2 | Persistence, re-runs, alerts | Not started |
 | 3 | Agents and QA | Not started |
 | 4 | Portfolio, discovery, tax | Not started |
+| §19 | Trade history, performance, what-ifs (added; built early at the user's request) | Built; offline tests pass |
 
 ## Setup
 
@@ -43,6 +44,20 @@ the page shows progress. Every automatic value (phase, assumptions, fair multipl
 area weights, area scores, the Buy threshold) can be overridden in the sidebar or on its tab.
 
 The database lives in `var/stock_analyser.db` (override with `STOCK_ANALYSER_DB`).
+
+## Portfolio performance (SPEC §19)
+
+Open **Portfolio performance** in the sidebar.
+
+- **Trades & upload:** download the CSV template, or upload any broker's CSV and check the column
+  mapping it detects. Rows it can't read are listed with their line numbers. Import adds to (or
+  replaces) your trades; you can also add or delete trades by hand.
+- **Performance:** pick a preset, an Australian financial year, or custom dates. You get capital
+  gain, dividends, currency gain, total return and an annualised money-weighted return, a value
+  vs invested chart, and breakdowns by holding, market, region, sector, currency or type.
+- **What if:** "what if I had bought X on date Y with $Z?", using real prices, dividends and FX up to
+  today or a sell date. Add a future date for bear/base/bull scenarios (assumptions, not forecasts).
+  What-ifs can be included in the portfolio view.
 
 ## Tests
 

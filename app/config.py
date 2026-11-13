@@ -195,6 +195,20 @@ DEFAULTS: dict[str, Any] = {
         "cyclical_sectors": ["energy"],
         "software": ["software"],
     },
+    # ------------------------------------------------------------------ trade history & performance (§19)
+    "performance": {
+        "base_currency": "AUD",
+        "fy_start_month": 7,  # Australian financial year: 1 July – 30 June
+        "history_ttl_s": 12 * 3600,  # daily price/dividend/split history
+        "irr_low": -0.9999,
+        "irr_high": 100.0,
+        "irr_iterations": 300,
+        "annualise_min_days": 365,  # shorter periods show the period return, not annualised
+        "scenario_low_quantile": 0.10,  # bear band
+        "scenario_high_quantile": 0.90,  # bull band
+        "scenario_points_per_year": 12,
+        "max_upload_rows": 20000,
+    },
     # ------------------------------------------------------------------ jobs / UI
     "jobs": {"max_workers": 4},
 }

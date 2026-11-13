@@ -31,10 +31,10 @@ class Clock:
 # ---------------------------------------------------------------------- store and cache
 def test_db_migrations_idempotent(tmp_path):
     db = Database(tmp_path / "x.db")
-    assert db.migrate() == 1
+    assert db.migrate() == 2
     assert db.query("PRAGMA journal_mode")[0][0] == "wal"
     db.close()
-    assert Database(tmp_path / "x.db").migrate() == 1
+    assert Database(tmp_path / "x.db").migrate() == 2
 
 
 def test_cache_ttl_and_stale_fallback():
