@@ -46,6 +46,12 @@ def run_analysis(svc, ticker="ACME", peers=""):
 
 
 def texts(at):
+    """Displayed text: AppTest returns the Markdown source, so undo fmt.plain()'s escaping."""
+    import re
+    return re.sub(r"\\(.)", r"\1", _texts(at))
+
+
+def _texts(at):
     return " ".join([m.value for m in at.markdown] + [h.value for h in at.subheader] + [str(m.value) for m in at.metric] + [m.value for m in at.caption]
                     + [e.value for e in at.info] + [e.value for e in at.warning] + [e.value for e in at.success]
                     + [e.value for e in at.error])
