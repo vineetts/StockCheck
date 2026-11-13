@@ -155,7 +155,8 @@ def upload_flow(svc: Services, up, existing: list[Trade]):
                        disabled=not res.errors)
     blocked = bool(res.errors) and not skip
     to_add = res.trades if mode == "Replace all my trades" else new
-    if st.button(f"Import {len(to_add)} trades", type="primary", disabled=blocked or not to_add):
+    if st.button(f"Import {len(to_add)} trade{'' if len(to_add) == 1 else 's'}", type="primary",
+                 disabled=blocked or not to_add):
         if mode == "Replace all my trades":
             svc.trades.clear()
         svc.trades.add_many(to_add)
