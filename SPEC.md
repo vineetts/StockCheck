@@ -1043,3 +1043,37 @@ phase detection, quality checks and a Streamlit UI. Reuse its tested logic (stat
 mappings, currency normalisation, DCF maths, phase rules) inside the architecture above;
 do not keep its single-file UI structure or JSON storage. It has been tested with mocked
 data only, never against live Yahoo responses.
+
+---
+
+## 19. Trade history, portfolio performance and what-ifs (added 2026-11-13)
+
+Agreed with the user after v1.0, built out of phase order at their request (DECISIONS.md P-01).
+
+### 19.1 Upload
+CSV only: the documented template (`date, ticker, market, side, units, price, brokerage, currency,
+fx_rate, notes`) or any broker export through a column mapping that is detected from the headers
+and editable. Title lines above the header, day-first dates, signed quantities, currency symbols
+and thousands separators are handled. Non-trade rows (dividends, transfers) are skipped and
+listed; unreadable rows are listed with line numbers and block the import unless the user
+chooses to leave them out. Duplicates of trades already imported are skipped. Trades are stored
+in SQLite (`trades`) only on Import; the user can add, delete or replace trades.
+
+### 19.2 Data
+Daily close, dividend and split history (Yahoo), FX history to AUD, and profile (sector, type,
+beta). Fetched in a background job and cached. Missing history excludes a holding, with the
+reason shown; nothing is estimated.
+
+### 19.3 Performance (Sharesight-style)
+For any period (presets, Australian financial year 1 July–30 June, or custom dates), in AUD:
+capital gain, dividends, currency gain, total return, and a money-weighted return (XIRR),
+annualised for periods of a year or more. Charts: market value vs net amount invested vs
+cumulative dividends. Breakdowns by holding, market, region, sector, currency and type
+(stock/ETF), each with the same components. Franking credits arrive with §7.7 (Phase 4).
+
+### 19.4 What-ifs
+A hypothetical purchase (stock, past date, AUD amount or units, optional sell date) runs through
+the same engine with real prices, dividends and FX, and can be included in the portfolio view.
+Beyond today, optional bear/base/bull scenarios to a chosen future date: base = CAPM cost of
+equity, bear/bull = 10th/90th percentiles from realised volatility, each overridable. Labelled as
+assumptions, not forecasts.

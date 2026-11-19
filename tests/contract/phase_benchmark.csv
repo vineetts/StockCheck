@@ -1,0 +1,48 @@
+symbol,expected_phase,note
+JOBY,1,pre-revenue scale-up eVTOL; deep operating losses
+LCID,1,EV maker; operating margin far below -40%
+RIVN,1,EV maker; operating margin below -40% in most years
+PLUG,1,hydrogen; deep losses without hyper growth
+NVX.AX,1,battery materials; early revenue and deep losses
+MSB.AX,1,biotech; tiny revenue and large losses
+SNOW,2,data cloud; ~25-30% growth with GAAP operating losses
+GTLB,2,devops software; fast growth with narrowing GAAP losses
+S,2,security software; fast growth with GAAP losses
+MDB,2,database software; growth with narrowing GAAP losses
+RKLB,2,launch and space systems; fast growth with losses
+IOT,2,IoT software; fast growth with narrowing losses
+SDR.AX,2,hotel software; growth with small losses
+PLTR,3,profitable; 25%+ growth; small buybacks
+SHOP,3,profitable; ~25% growth; no dividend
+SPOT,3,turned profitable; margins expanding
+AXON,3,profitable; ~30% growth
+ANET,3,profitable; 20%+ growth; modest buybacks
+MELI,3,profitable; 30%+ growth; reinvesting
+NOW,3,profitable; ~20% growth; buybacks well below 40% of OCF
+XRO.AX,3,profitable; ~20% growth; no dividend
+WTC.AX,3,profitable; 20%+ growth; low payout
+360.AX,3,turned profitable; 20%+ growth
+HUB.AX,3,profitable; 20%+ growth; moderate payout
+AAPL,4,large buybacks and dividends
+PG,4,mature consumer staples; high payout
+KO,4,mature beverages; high payout
+PEP,4,mature; high payout
+JNJ,4,mature healthcare; high payout
+HD,4,mature retail; high payout
+MCD,4,mature; high payout
+CL,4,mature consumer staples
+V,4,high growth but returns most cash (crr rule first)
+WES.AX,4,conglomerate; high payout
+TLS.AX,4,telco; high payout
+WOW.AX,4,supermarkets; high payout
+COL.AX,4,supermarkets; high payout
+BXB.AX,4,pallets; dividends and buybacks
+SHL.AX,4,pathology; mature; high payout
+ASX.AX,4,exchange operator; high payout
+CSL.AX,4,biotech; dividends plus buybacks above 40% of OCF
+INTC,5,revenue falling since 2021
+LUMN,5,telecom revenue in long decline
+XRX,5,print revenue in long decline
+KSS,5,department stores; shrinking sales
+MFG.AX,5,funds management; revenue shrinking since 2021
+SXL.AX,5,radio; revenue shrinking
