@@ -13,7 +13,7 @@ from app.core import wacc as W
 from app.core import weights as WT
 from app.core.methods import catalogue as C
 from app.core.overrides import Overrides
-from app.data.company import Company
+from app.data.company import PRICE_SOURCE, Company
 from app.data.provenance import Figure, calc
 from app.data.registry import market_of
 from app.qa import data_gate
@@ -98,6 +98,9 @@ def analyse(c: Company, peers: list | None = None, overrides: Overrides | None =
                    min_business=min_business, cfg=cfg)
     if short and dec.label == "Buy":
         dec = D.Decision("Watch", "There is not enough history for a Buy, whatever the scores say.")
+
+    if dec.label == "Buy" and any(x.name == PRICE_SOURCE and x.status == "stale" for x in c.sources):
+        dec = D.Decision("Watch", "The price could not be refreshed, so this cannot be a Buy until it is.")
 
     fragile = None
     if weights.get("dcf") and gap.ok:

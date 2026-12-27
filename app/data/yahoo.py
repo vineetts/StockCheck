@@ -85,8 +85,9 @@ class YahooProvider:
             out = {k: raw[k] for k in INFO_KEYS if raw.get(k) is not None}
             if number(out.get("currentPrice")) is None and number(out.get("regularMarketPrice")) is None:
                 try:
-                    out["regularMarketPrice"] = number(t.fast_info["last_price"])
-                    out.setdefault("currency", t.fast_info["currency"])
+                    closes = t.history(period="5d")["Close"].dropna()
+                    out["regularMarketPrice"] = float(closes.iloc[-1])
+                    out["regularMarketTime"] = closes.index[-1].timestamp()
                 except Exception:
                     pass
             if not out.get("quoteType") and out.get("regularMarketPrice") is None:

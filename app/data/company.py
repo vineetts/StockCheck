@@ -7,9 +7,11 @@ from app.data.provenance import Figure, missing, number
 from app.data.registry import major_currency
 from app.data.yahoo import iso
 
+PRICE_SOURCE = "Price and profile"
 Series = dict[str, Figure]          # {ISO period end: Figure}, newest first
 
-# concept -> (statement, possible row labels in order of preference, is money)
+# concept -> (statement, possible row labels in order of preference, is money).
+# "income:Label" looks in another statement. Many ASX companies report direct cash flows only.
 ROWS = {
     "revenue": ("income", ["Total Revenue", "Operating Revenue"], True),
     "gross_profit": ("income", ["Gross Profit"], True),
@@ -21,9 +23,10 @@ ROWS = {
     "pretax_income": ("income", ["Pretax Income"], True),
     "tax_provision": ("income", ["Tax Provision"], True),
     "da": ("cashflow", ["Depreciation And Amortization", "Depreciation Amortization Depletion",
-                        "Depreciation"], True),
+                        "Depreciation", "income:Reconciled Depreciation"], True),
     "gain_on_sale": ("cashflow", ["Gain Loss On Sale Of PPE", "Gain Loss On Sale Of Business"], True),
-    "ocf": ("cashflow", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], True),
+    "ocf": ("cashflow", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities",
+                         "Cash Flowsfromusedin Operating Activities Direct"], True),
     "capex": ("cashflow", ["Capital Expenditure"], True),
     "fcf": ("cashflow", ["Free Cash Flow"], True),
     "sbc": ("cashflow", ["Stock Based Compensation"], True),
@@ -39,7 +42,11 @@ ROWS = {
     "shares": ("balance", ["Ordinary Shares Number", "Share Issued"], False),
 }
 # Rows companies leave out when there is nothing to report. Treated as zero, and labelled,
-# only when the statement they belong to exists for that period.
+# only when the statement they belong to exists for that period. Yahoo often returns a
+# near-empty oldest year, so a period counts as existing only if one of these rows has it.
+STATEMENT_EXISTS = {"balance": ["Total Assets", "Common Stock Equity", "Stockholders Equity"],
+                    "cashflow": ["Operating Cash Flow", "Cash Flowsfromusedin Operating Activities Direct",
+                                 "Financing Cash Flow"]}
 ZERO_IF_UNREPORTED = {"dividends": "cashflow", "buybacks": "cashflow", "debt": "balance"}
 STATEMENT_PAGE = {"income": "financials", "balance": "balance-sheet", "cashflow": "cash-flow"}
 
@@ -110,15 +117,15 @@ def fin_currency_of(info: dict) -> tuple[str, str]:
 def build_series(statements: dict, *, source: str, urls: dict, fetched_at: str,
                  rate: float | None, fx_note: str, fin_div: int = 1) -> dict[str, Series]:
     """Map statement rows to concepts and convert money to the price currency."""
-    periods = {k: sorted({p for row in rows.values() for p in row}, reverse=True)
-               for k, rows in statements.items()}
+    periods = {k: sorted({p for name in names for p in (statements.get(k) or {}).get(name, {})}, reverse=True)
+               for k, names in STATEMENT_EXISTS.items()}
     out: dict[str, Series] = {}
     for concept, (stmt, labels, is_money) in ROWS.items():
-        rows = statements.get(stmt) or {}
-        label = next((lb for lb in labels if rows.get(lb)), None)
+        stmt, label = _choose_row(statements, stmt, labels)
         if label is None or (is_money and rate is None):
             out[concept] = {}
             continue
+        rows = statements[stmt]
         mult = rate / fin_div if is_money else 1.0
         out[concept] = {
             p: Figure(v * mult, source=source, field=label, period=p, as_of=p, fetched_at=fetched_at,
@@ -130,6 +137,22 @@ def build_series(statements: dict, *, source: str, urls: dict, fetched_at: str,
         for concept, stmt in ZERO_IF_UNREPORTED.items():
             _fill_unreported(out, concept, periods.get(stmt, []), source, fetched_at, urls.get(stmt, ""))
     return out
+
+
+def _choose_row(statements: dict, stmt: str, labels: list[str]) -> tuple[str, str | None]:
+    """The preferred row among those reaching the newest period.
+
+    Yahoo sometimes leaves the latest year out of one row and fills it in another. Rows are
+    never merged, because their definitions differ.
+    """
+    found = []
+    for order, name in enumerate(labels):
+        where, _, label = name.rpartition(":")
+        where = where or stmt
+        cells = (statements.get(where) or {}).get(label)
+        if cells:
+            found.append((max(cells), -order, where, label))
+    return max(found)[2:] if found else (stmt, None)
 
 
 def _with_derived_fcf(series: dict[str, Series]) -> Series:

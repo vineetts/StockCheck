@@ -61,15 +61,21 @@ def major_currency(ccy: str) -> tuple[str, int]:
     return (ccy or "").upper(), 1
 
 
-def quote_ttl(market: Market, now: datetime, open_ttl_s: int) -> float:
+def quote_ttl(market: Market, now: datetime, open_ttl_s: int, quoted_at: float | None = None) -> float:
     """Seconds a price stays fresh: short in market hours, else until the next open.
 
-    Public holidays are not modelled, so on a holiday a price is simply refetched.
+    A quote from before the last close (`quoted_at`, epoch seconds) is delayed or an old trade,
+    so it stays fresh only briefly. Public holidays are not modelled, so prices are refetched then.
     """
     tz = ZoneInfo(market.tz)
     local = now.astimezone(tz)
     opens, closes = (time.fromisoformat(h) for h in market.hours)
     if local.weekday() < 5 and opens <= local.time() < closes:
+        return open_ttl_s
+    closed = local.date() if local.weekday() < 5 and local.time() >= closes else local.date() - timedelta(days=1)
+    while closed.weekday() >= 5:
+        closed -= timedelta(days=1)
+    if quoted_at is not None and quoted_at < datetime.combine(closed, closes, tzinfo=tz).timestamp():
         return open_ttl_s
     day = local.date()
     if local.weekday() >= 5 or local.time() >= closes:

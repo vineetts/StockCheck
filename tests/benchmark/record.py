@@ -29,6 +29,8 @@ def main():
             start = time.time()
             try:
                 m = metrics.compute(service.company(symbol), cfg)
+                if not m.period:
+                    raise ValueError("no financial statements, possibly delisted")
                 rows[symbol] = {"period": m.period, "years": int(m.v("history_years") or 0),
                                 **{k: None if m.v(v) is None else round(m.v(v), 5) for k, v in INPUTS.items()}}
                 print(f"{symbol}: {rows[symbol]} in {time.time() - start:.1f} s")

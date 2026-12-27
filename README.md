@@ -15,7 +15,7 @@ Built in the four phases of [`SPEC.md` §15](SPEC.md#15-delivery-plan):
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Core single-stock engine (numbers only), Analyse page | Built. Offline tests pass. **Not accepted yet:** the real-company phase benchmark and live data checks have not been run |
+| 1 | Core single-stock engine (numbers only), Analyse page | Built and run on live data. **Not accepted yet:** phase detection agrees with 73% of [real benchmark companies](tests/benchmark/README.md), below the 80% target, so one test fails on purpose |
 | 2 | Saving, re-runs, review alerts, scheduler | Not started |
 | 3 | AI agents and QA gates | Not started |
 | 4 | Portfolio, candidate discovery, AU tax flags | Not started |
@@ -79,9 +79,9 @@ Fetched data is cached in `data/stockcheck.db`.
 | Command | Purpose | Status |
 |---|---|---|
 | `streamlit run app/ui/main.py` | Run the app | Working |
-| `pytest` | Offline test suite | Working |
-| `pytest -m live -s` | Checks against Yahoo and EDGAR, including the 15-second limit | Written, not yet run |
-| `python -m tests.benchmark.record` | Fetch the benchmark companies; `pytest` then checks phase agreement | Written, not yet run |
+| `pytest` | Offline test suite | Working. The phase benchmark fails until its target is met |
+| `pytest -m live -s` | Checks against Yahoo and EDGAR, including the 15-second limit | Working. The EDGAR part needs `SEC_USER_AGENT` |
+| `python -m tests.benchmark.record` | Fetch the benchmark companies; `pytest` then checks phase agreement | Working |
 | `python -m app.alerts.scheduler run [--digest]` | Scheduled review check | Planned, Phase 2 |
 
 ## Repository layout

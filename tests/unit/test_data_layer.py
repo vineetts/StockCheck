@@ -42,6 +42,13 @@ def test_price_ttl():
     assert quote_ttl(us, at(2026, 3, 4, 14, 29, 50), 900) == 900               # never below the minimum
 
 
+def test_a_delayed_quote_after_the_close_is_refetched_soon():
+    au = markets()["AU"]
+    now = datetime(2026, 3, 4, 5, 11, tzinfo=timezone.utc)                    # 16:11 in Sydney, close is 16:10
+    assert quote_ttl(au, now, 900, now.timestamp() - 1200) == 900
+    assert quote_ttl(au, now, 900, now.timestamp() - 30) > 17 * 3600
+
+
 # ---------------------------------------------------------------- cache
 def test_cache_expiry_force_and_stale_fallback(cache, clock):
     calls = []
@@ -81,7 +88,7 @@ def test_offline_uses_stale_data_and_says_so(run, provider, clock):
     clock.now += 30 * 86400
     provider.fail = {"info", "statements", "forward_eps"}
     a = run("MATR")
-    assert a.decision.label == "Buy" and a.confidence == "Medium"
+    assert a.decision.label == "Watch" and "refreshed" in a.decision.reason and a.confidence == "Medium"
     assert sum(g.status == "warn" and "Freshness" in g.check for g in a.gate) == 3
 
 
@@ -125,6 +132,46 @@ def test_fcf_is_derived_when_the_row_is_missing(service, provider):
     del provider.companies["MATR"]["statements"]["cashflow"]["Free Cash Flow"]
     f = service.company("MATR").series["fcf"]["2025-12-31"]
     assert f.value == 160e6 and "capex" in f.formula
+
+
+def test_direct_cash_flow_statements(service, provider):
+    """ASX companies often have no "Operating Cash Flow" or "Depreciation" row."""
+    st = provider.companies["MATR"]["statements"]
+    st["cashflow"]["Cash Flowsfromusedin Operating Activities Direct"] = st["cashflow"].pop("Operating Cash Flow")
+    st["income"]["Reconciled Depreciation"] = st["cashflow"].pop("Depreciation And Amortization")
+    c = service.company("MATR")
+    assert c.series["ocf"]["2025-12-31"].value == 200e6 and c.series["da"]["2025-12-31"].value == 44e6
+    assert c.series["da"]["2025-12-31"].url.endswith("financials")
+
+
+def test_row_reaching_the_newest_year_is_used_without_merging(service, provider):
+    inc = provider.companies["MATR"]["statements"]["income"]
+    inc["Operating Revenue"] = {"2025-12-31": 1070e6, "2024-12-31": 1040e6}
+    del inc["Total Revenue"]["2025-12-31"]
+    revenue = service.company("MATR").series["revenue"]
+    assert {p: f.value for p, f in revenue.items()} == {"2025-12-31": 1070e6, "2024-12-31": 1040e6}
+
+
+def test_near_empty_oldest_year_is_not_read_as_zero(service, provider):
+    """Yahoo returns a fifth year holding only a few cells. Nothing may be inferred from it."""
+    st = provider.companies["MATR"]["statements"]
+    st["balance"]["Treasury Shares Number"] = {"2021-12-31": 5e6}
+    st["cashflow"]["Repayment Of Debt"] = {"2021-12-31": -5e6}
+    c = service.company("MATR")
+    assert all("2021-12-31" not in c.series[k] for k in ("debt", "dividends", "buybacks"))
+
+
+def test_peer_priced_in_pence(service, provider):
+    provider.companies["PENC.L"]["info"].update(netIncomeToCommon=100e6)
+    peer, = service.peers(["PENC.L"])
+    assert peer.multiples["pe"].value == pytest.approx(15)                    # 1500p = 15 pounds x 100m / 100m
+
+
+def test_peer_multiples_show_their_inputs(service):
+    peer, = service.peers(["PEERA"])
+    pe = dict(peer.multiples["pe"].inputs)
+    assert pe["market cap"].value == 2000e6 and pe["trailing net income"].field == "netIncomeToCommon"
+    assert dict(pe["market cap"].inputs)["price"].value == 20
 
 
 def test_funds_are_blocked(run, provider):
@@ -177,7 +224,7 @@ def test_yahoo_shapes(yahoo_provider):
 
 def test_yahoo_empty_answers_are_errors(yahoo_provider):
     p, t = yahoo_provider
-    t.info, t.income_stmt = {}, pd.DataFrame()
+    t.info, t.income_stmt, t.history = {}, pd.DataFrame(), lambda **kw: pd.DataFrame()
     with pytest.raises(NotFound):
         p.info("X")
     with pytest.raises(ValueError):

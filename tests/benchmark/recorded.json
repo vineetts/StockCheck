@@ -1,0 +1,449 @@
+{
+ "recorded": "2026-12-27",
+ "source": "Yahoo Finance",
+ "companies": {
+  "JOBY": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 391.83088,
+   "op_margin": -13.46918,
+   "capital_return": null,
+   "margin_trend": 221.99312
+  },
+  "ACHR": {
+   "period": "2025-12-31",
+   "years": 3,
+   "growth": null,
+   "op_margin": -2431.0,
+   "capital_return": null,
+   "margin_trend": null
+  },
+  "QS": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": null,
+   "op_margin": null,
+   "capital_return": null,
+   "margin_trend": null
+  },
+  "PLUG": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.00401,
+   "op_margin": -0.95725,
+   "capital_return": null,
+   "margin_trend": -0.00646
+  },
+  "IONQ": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 1.26893,
+   "op_margin": -4.87413,
+   "capital_return": null,
+   "margin_trend": 0.94307
+  },
+  "RGTI": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.18518,
+   "op_margin": -11.94413,
+   "capital_return": null,
+   "margin_trend": -1.34303
+  },
+  "LCID": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.30569,
+   "op_margin": -2.58663,
+   "capital_return": null,
+   "margin_trend": 0.55951
+  },
+  "BRN.AX": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.28072,
+   "op_margin": -10.45406,
+   "capital_return": null,
+   "margin_trend": -2.0107
+  },
+  "SNOW": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": 0.31377,
+   "op_margin": -0.3064,
+   "capital_return": 0.71488,
+   "margin_trend": 0.03378
+  },
+  "NET": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.3051,
+   "op_margin": -0.09558,
+   "capital_return": 0.0,
+   "margin_trend": 0.03691
+  },
+  "MDB": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": 0.24263,
+   "op_margin": -0.05559,
+   "capital_return": 0.79251,
+   "margin_trend": 0.07146
+  },
+  "IOT": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": 0.35367,
+   "op_margin": -0.03248,
+   "capital_return": 0.0,
+   "margin_trend": 0.12117
+  },
+  "S": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": 0.33358,
+   "op_margin": -0.30865,
+   "capital_return": 2.61058,
+   "margin_trend": 0.21497
+  },
+  "GTLB": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": 0.31058,
+   "op_margin": -0.07378,
+   "capital_return": 0.0,
+   "margin_trend": 0.14148
+  },
+  "RBRK": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": 0.29947,
+   "op_margin": -0.26244,
+   "capital_return": 0.0,
+   "margin_trend": 0.05787
+  },
+  "TEM": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.5829,
+   "op_margin": -0.19883,
+   "capital_return": null,
+   "margin_trend": 0.20965
+  },
+  "AMZN": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.11731,
+   "op_margin": 0.11155,
+   "capital_return": 0.0,
+   "margin_trend": 0.02924
+  },
+  "NOW": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.22377,
+   "op_margin": 0.13737,
+   "capital_return": 0.33799,
+   "margin_trend": 0.02946
+  },
+  "NFLX": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.1264,
+   "op_margin": 0.29495,
+   "capital_return": 0.89929,
+   "margin_trend": 0.03893
+  },
+  "UBER": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.17731,
+   "op_margin": 0.10698,
+   "capital_return": 0.64591,
+   "margin_trend": 0.05482
+  },
+  "MELI": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.38907,
+   "op_margin": 0.11079,
+   "capital_return": 8e-05,
+   "margin_trend": 0.00387
+  },
+  "DDOG": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.2695,
+   "op_margin": -0.01295,
+   "capital_return": 0.0,
+   "margin_trend": 0.00736
+  },
+  "SHOP": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.27313,
+   "op_margin": 0.16312,
+   "capital_return": 0.0,
+   "margin_trend": 0.09527
+  },
+  "LLY": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.31687,
+   "op_margin": 0.45561,
+   "capital_return": 0.56456,
+   "margin_trend": 0.05516
+  },
+  "AXON": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.32787,
+   "op_margin": -0.02233,
+   "capital_return": 0.0,
+   "margin_trend": -0.03355
+  },
+  "XRO.AX": {
+   "period": "2026-03-31",
+   "years": 4,
+   "growth": 0.20552,
+   "op_margin": -0.0067,
+   "capital_return": 0.07162,
+   "margin_trend": -0.02115
+  },
+  "WTC.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.33844,
+   "op_margin": 0.22437,
+   "capital_return": 0.25898,
+   "margin_trend": -0.01907
+  },
+  "HUB.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.21114,
+   "op_margin": 0.28276,
+   "capital_return": 0.63075,
+   "margin_trend": 0.0331
+  },
+  "AAPL": {
+   "period": "2026-09-30",
+   "years": 4,
+   "growth": 0.07701,
+   "op_margin": 0.3301,
+   "capital_return": 0.70374,
+   "margin_trend": 0.01063
+  },
+  "KO": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.03689,
+   "op_margin": 0.31103,
+   "capital_return": 1.28577,
+   "margin_trend": 0.01034
+  },
+  "PG": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.02003,
+   "op_margin": 0.22691,
+   "capital_return": 0.78032,
+   "margin_trend": 0.00192
+  },
+  "JNJ": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.05599,
+   "op_margin": 0.27174,
+   "capital_return": 0.74741,
+   "margin_trend": 0.00301
+  },
+  "MCD": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.05062,
+   "op_margin": 0.461,
+   "capital_return": 0.67965,
+   "margin_trend": 0.00492
+  },
+  "PEP": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.02826,
+   "op_margin": 0.14364,
+   "capital_return": 0.71465,
+   "margin_trend": 0.00406
+  },
+  "HD": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": 0.01519,
+   "op_margin": 0.12685,
+   "capital_return": 0.56061,
+   "margin_trend": -0.00862
+  },
+  "CSCO": {
+   "period": "2026-07-31",
+   "years": 4,
+   "growth": 0.03571,
+   "op_margin": 0.25363,
+   "capital_return": 1.02504,
+   "margin_trend": -0.00647
+  },
+  "TXN": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.04068,
+   "op_margin": 0.34725,
+   "capital_return": 0.90535,
+   "margin_trend": -0.05729
+  },
+  "CL": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.04293,
+   "op_margin": 0.20768,
+   "capital_return": 0.72249,
+   "margin_trend": 0.00212
+  },
+  "UNP": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.00492,
+   "op_margin": 0.40171,
+   "capital_return": 0.63671,
+   "margin_trend": 0.00101
+  },
+  "LMT": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": 0.04384,
+   "op_margin": 0.10301,
+   "capital_return": 0.71649,
+   "margin_trend": -0.00783
+  },
+  "WES.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.0278,
+   "op_margin": 0.08704,
+   "capital_return": 0.96465,
+   "margin_trend": 0.0016
+  },
+  "WOW.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.03623,
+   "op_margin": -0.00179,
+   "capital_return": 0.24212,
+   "margin_trend": -0.00274
+  },
+  "TLS.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.00211,
+   "op_margin": 0.15049,
+   "capital_return": 0.49232,
+   "margin_trend": 0.00906
+  },
+  "COL.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.04032,
+   "op_margin": 0.03973,
+   "capital_return": 0.29396,
+   "margin_trend": 0.00015
+  },
+  "BXB.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": 0.06094,
+   "op_margin": 0.16987,
+   "capital_return": 0.57218,
+   "margin_trend": 0.01355
+  },
+  "TCL.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": -0.02147,
+   "op_margin": 0.30039,
+   "capital_return": 1.27775,
+   "margin_trend": 0.02002
+  },
+  "INTC": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.05713,
+   "op_margin": -0.00044,
+   "capital_return": 0.0,
+   "margin_trend": -0.01249
+  },
+  "KSS": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": -0.04979,
+   "op_margin": 0.03285,
+   "capital_return": 0.0442,
+   "margin_trend": 0.00642
+  },
+  "M": {
+   "period": "2026-01-31",
+   "years": 4,
+   "growth": -0.03851,
+   "op_margin": 0.03908,
+   "capital_return": 0.31259,
+   "margin_trend": -0.00847
+  },
+  "NWL": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.08678,
+   "op_margin": 0.06538,
+   "capital_return": 0.45455,
+   "margin_trend": -0.0065
+  },
+  "WU": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.0327,
+   "op_margin": 0.18696,
+   "capital_return": 0.99982,
+   "margin_trend": -0.00359
+  },
+  "CHGG": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.21084,
+   "op_margin": -0.30473,
+   "capital_return": 0.0,
+   "margin_trend": -0.10547
+  },
+  "LUMN": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.10806,
+   "op_margin": -0.01484,
+   "capital_return": 0.00021,
+   "margin_trend": -0.06775
+  },
+  "SIRI": {
+   "period": "2025-12-31",
+   "years": 4,
+   "growth": -0.01676,
+   "op_margin": 0.22283,
+   "capital_return": 0.26396,
+   "margin_trend": 0.00071
+  },
+  "NEC.AX": {
+   "period": "2026-06-30",
+   "years": 4,
+   "growth": -0.06551,
+   "op_margin": -0.24437,
+   "capital_return": 5.621,
+   "margin_trend": -0.10101
+  }
+ },
+ "errors": {
+  "HBI": "ValueError: no financial statements, possibly delisted"
+ }
+}

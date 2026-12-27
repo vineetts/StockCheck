@@ -144,14 +144,15 @@ def value_all(c: Company, m: Metrics, peers: list, rates: dict[str, Figure], mar
     v["pe"] = _multiple(eps, f"{prefix}EPS", mult["pe"], "P/E")
     v["pfcf"] = _multiple(fcf0 if cyc else m["fcf"], f"{prefix}free cash flow", mult["pfcf"], "P/FCF", shares)
 
+    g = m["growth"]                             # the g of SPEC §6.3
     fwd = c.fact("forward_eps")
     if not fwd.ok:
-        fwd = calc(eps.value * (1 + growth.value) if eps.ok else None, f"{prefix}EPS x (1 + growth)",
-                   {f"{prefix}EPS": eps, "growth": growth},
+        fwd = calc(eps.value * (1 + g.value) if eps.ok and g.ok else None, f"{prefix}EPS x (1 + revenue growth)",
+                   {f"{prefix}EPS": eps, "revenue growth": g},
                    estimate=f"fallback, because {fwd.reason or 'there is no consensus'}")
     v["fwd_pe"] = _multiple(fwd, "forward EPS", mult["fwd_pe"], "forward P/E")
-    fwd_fcf = calc(fcf0.value * (1 + growth.value) if fcf0.ok else None, "free cash flow x (1 + growth)",
-                   {"free cash flow": fcf0, "growth": growth}, estimate="no consensus free cash flow, grown from the starting figure")
+    fwd_fcf = calc(fcf0.value * (1 + g.value) if fcf0.ok and g.ok else None, "free cash flow x (1 + revenue growth)",
+                   {"free cash flow": fcf0, "revenue growth": g}, estimate="no consensus free cash flow, grown from the starting figure")
     v["fwd_pfcf"] = _multiple(fwd_fcf, "forward free cash flow", mult["fwd_pfcf"], "forward P/FCF", shares)
 
     nd = m["net_debt"]

@@ -10,19 +10,30 @@ from app.qa.citations import Source, verify
 PAGES = ("Chair\u2019s letter. Revenue grew 8% to $1,080 million,\nand we returned cash to share\u00adholders.",
          "Our largest customer accounts for 22% of revenue. We face \u201cintense\u201d compe-\ntition in every market.")
 SOURCES = {"ar": Source("ar", "Annual report", PAGES)}
-FACTS = [Fact("revenue", 1080e6), Fact("revenue growth", 0.08, "percent"), Fact("gross margin", 0.5, "percent"),
-         Fact("net debt / EBITDA", 0.38, "multiple"), Fact("operating margin change", -0.031, "percent")]
+FACTS = [Fact("revenue", 1080e6), Fact("gross margin", 0.5, "percent"),
+         Fact("revenue growth", 0.08, "percent", ("revenue rose", "revenue grew", "revenue fell", "growth"), change=True),
+         Fact("net debt / EBITDA", 0.38, "multiple", ("net debt",)),
+         Fact("operating margin change", -0.031, "percent", ("operating margin",), change=True)]
 SCHEMA = {"type": "object", "required": ["scores", "claims"], "properties": {
     "scores": {"type": "object"}, "claims": {"type": "array", "items": {
         "type": "object", "required": ["text", "citations"], "properties": {"text": {"type": "string"}, "citations": {"type": "array"}}}}}}
 CITE = {"source_id": "ar", "page": 1, "passage": "Revenue grew 8% to $1,080 million"}
 GOOD = {"scores": {"moat": 4.0, "management": None},
-        "weight_adjustments": [{"area": "Moat", "points": -10}],
-        "claims": [{"text": "Revenue rose 8% to $1.08bn in FY25.", "citations": [CITE]},
+        "summary": "Revenue rose 8%.", "figures": [{"written": "8%", "fact": "revenue growth"}],
+        "weight_adjustments": [{"area": "Moat", "points": -10, "reason": "Competition is the top risk", "citations": [CITE]}],
+        "claims": [{"text": "Revenue rose 8% to $1.08bn in FY25.", "citations": [CITE],
+                    "figures": [{"written": "8%", "fact": "revenue growth"}, {"written": "$1.08bn", "fact": "revenue"}]},
                    {"text": "Competition is intense.", "citations": [
                        {"source_id": "ar", "page": 2, "passage": 'We face "intense"  competition in every market'}]}],
-        "items": [{"date": "2026-02-01"}]}
+        "items": [{"date": "2026-02-01", "summary": "Results were released", "citation": CITE}]}
 WINDOW = (date(2025, 12, 1), date(2026, 3, 4))
+
+
+def claim(text, **figures):
+    """GOOD with its first claim replaced. figures: written=fact pairs."""
+    out = copy.deepcopy(GOOD)
+    out["claims"][0] = {"text": text, "citations": [CITE], "figures": [{"written": w, "fact": f} for w, f in figures.items()]}
+    return out
 
 
 def gate(output, cfg):
@@ -85,10 +96,26 @@ SEEDED = {
     "altered passage": (bad(["claims", 0, "citations", 0, "passage"], "Revenue grew 18% to $1,080 million"), "citation text"),
     "wrong page": (bad(["claims", 0, "citations", 0, "page"], 2), "citation text"),
     "unknown source": (bad(["claims", 0, "citations", 0, "source_id"], "blog"), "citation text"),
-    "wrong amount": (bad(["claims", 0, "text"], "Revenue rose 8% to $1.18bn."), "number"),
-    "wrong scale": (bad(["claims", 0, "text"], "Revenue rose to $1,080 thousand."), "number"),
-    "wrong percentage": (bad(["claims", 0, "text"], "Revenue rose 9%."), "number"),
-    "percentage for a multiple": (bad(["claims", 0, "text"], "Net debt is 0.38% of EBITDA."), "number"),
+    "two adjustments over the area limit": ({**GOOD, "weight_adjustments": [{**GOOD["weight_adjustments"][0], "points": 8}] * 2}, "weight adjustment"),
+    "unknown area": (bad(["weight_adjustments", 0, "area"], "Vibes"), "weight adjustment"),
+    "adjustment without a reason": (bad(["weight_adjustments", 0, "reason"], " "), "weight adjustment"),
+    "adjustment without a source": (bad(["weight_adjustments", 0, "citations"], []), "citation present"),
+    "wrong amount": (claim("Revenue was $1.18bn.", **{"$1.18bn": "revenue"}), "number"),
+    "wrong scale": (claim("Revenue was $1,080 thousand.", **{"$1,080 thousand": "revenue"}), "number"),
+    "wrong percentage": (claim("Revenue rose 9%.", **{"9%": "revenue growth"}), "number"),
+    "percentage for a multiple": (claim("Net debt is 0.38% of EBITDA.", **{"0.38%": "net debt / EBITDA"}), "number"),
+    "number with no fact": (claim("Revenue rose 7%."), "number"),
+    "unknown fact": (claim("Churn is 8%.", **{"8%": "churn"}), "number"),
+    "true number, wrong metric": (claim("Gross margin is 8%.", **{"8%": "gross margin"}), "number"),
+    "true number, mislabelled": (claim("Gross margin is 8%.", **{"8%": "revenue growth"}), "number"),
+    "two metrics swapped": (claim("Gross margin is 8% and revenue growth is 50%.",
+                                  **{"8%": "revenue growth", "50%": "gross margin"}), "number"),
+    "wrong direction": (claim("Revenue fell 8%.", **{"8%": "revenue growth"}), "number"),
+    "fall called a rise": (claim("Operating margin rose 3.1 pts.", **{"3.1 pts": "operating margin change"}), "number"),
+    "wrong number in the summary": (bad(["summary"], "Revenue rose 95% to $9bn."), "number"),
+    "news with an invented citation": (bad(["items", 0, "citation", "passage"], "The company was fined heavily"), "citation text"),
+    "news without a citation": (bad(["items", 0, "citation"], None), "citation present"),
+    "wrong number in news": (bad(["items", 0, "summary"], "Revenue was $9bn"), "number"),
     "old news": (bad(["items", 0, "date"], "2025-06-01"), "news date"),
     "future news": (bad(["items", 0, "date"], "2026-06-01"), "news date"),
     "undated news": (bad(["items", 0], {}), "news date"),
@@ -102,10 +129,15 @@ def test_seeded_errors_are_caught(cfg, name):
     assert not r.passed and expected in {i.check for i in r.issues if i.severity == "fail"}
 
 
-@pytest.mark.parametrize("text", ["Gross margin is 50.4%.", "Revenue was 1,085 million dollars.", "Operating margin fell 3 pts.",
-                                  "Net debt is 0.38x EBITDA.", "Growth was 8 per cent in 2025."])
-def test_no_false_alarms(cfg, text):
-    assert gate(bad(["claims", 0, "text"], text), cfg).passed
+@pytest.mark.parametrize("text, written, fact", [
+    ("Gross margin is 50.4%.", "50.4%", "gross margin"), ("Revenue was 1,085 million dollars.", "1,085 million", "revenue"),
+    ("Operating margin fell 3 pts.", "3 pts", "operating margin change"), ("Net debt is 0.38x EBITDA.", "0.38x", "net debt / EBITDA"),
+    ("Growth was 8 per cent in 2025.", "8 per cent", "revenue growth"),
+    ("Costs fell and revenue grew 8%.", "8%", "revenue growth"),
+    ("Operating margin change was -3.1%.", "-3.1%", "operating margin change")])
+def test_no_false_alarms(cfg, text, written, fact):
+    r = gate(claim(text, **{written: fact}), cfg)
+    assert r.passed, r.issues
 
 
 def test_number_from_the_cited_passage_is_a_warning(cfg):
@@ -116,4 +148,5 @@ def test_number_from_the_cited_passage_is_a_warning(cfg):
 
 
 def test_failed_claims_are_identified(cfg):
-    assert gate(bad(["claims", 1, "citations"], []), cfg).failed_claims() == {1}
+    assert gate(bad(["claims", 1, "citations"], []), cfg).failed() == {1}
+    assert gate(bad(["items", 0, "citation"], None), cfg).failed("items") == {0}

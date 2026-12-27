@@ -92,10 +92,10 @@ COMPANIES = {
     "NOPX": make("NOPX", price=None, **MATURE),
     "NOSH": make("NOSH", shares=None, **MATURE),
     "PEERA": make("PEERA", price=20.0, **MATURE, info={"totalRevenue": 1000 * M, "grossMargins": 0.40, "ebitda": 200 * M,
-                  "totalDebt": 100 * M, "totalCash": 100 * M, "freeCashflow": 100 * M, "bookValue": 10.0,
+                  "totalDebt": 100 * M, "totalCash": 100 * M, "freeCashflow": 100 * M, "bookValue": 999.0,
                   "netIncomeToCommon": 100 * M, "forwardEps": 1.25}),
     "PEERB": make("PEERB", price=30.0, **MATURE, info={"totalRevenue": 1000 * M, "grossMargins": 0.50, "ebitda": 300 * M,
-                  "totalDebt": 200 * M, "totalCash": 200 * M, "freeCashflow": -50 * M, "bookValue": 10.0,
+                  "totalDebt": 200 * M, "totalCash": 200 * M, "freeCashflow": -50 * M, "bookValue": 999.0,
                   "netIncomeToCommon": 200 * M, "forwardEps": 2.0}),
 }
 

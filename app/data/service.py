@@ -10,9 +10,9 @@ from typing import Callable
 from app.config import config
 from app.core.sector import is_bank_or_insurer
 from app.data.cache import Cache, Cached
-from app.data.company import Company, SourceStatus, build_company, fin_currency_of
+from app.data.company import PRICE_SOURCE, Company, SourceStatus, build_company, build_series, fin_currency_of
 from app.data.edgar import EdgarClient
-from app.data.provenance import Figure, missing, number
+from app.data.provenance import Figure, calc, missing, number
 from app.data.reconcile import reconcile
 from app.data.registry import major_currency, market_of, quote_ttl
 from app.data.yahoo import NotFound, Provider, YahooProvider, iso
@@ -55,7 +55,10 @@ class DataService:
         return datetime.fromtimestamp(self.cache.clock(), timezone.utc)
 
     def _info(self, symbol: str, force: bool = False) -> Cached:
-        ttl = quote_ttl(market_of(symbol, self.cfg), self._now(), self.cfg["data"]["quote_ttl_s"])
+        market, now, short = market_of(symbol, self.cfg), self._now(), self.cfg["data"]["quote_ttl_s"]
+
+        def ttl(info):
+            return quote_ttl(market, now, short, number(info.get("regularMarketTime")))
         return self.cache.fetch(f"info:{symbol}", ttl, lambda: self.provider.info(symbol), force=force)
 
     def _fx(self, src: str, dst: str) -> Cached:
@@ -91,7 +94,7 @@ class DataService:
             return got
 
         progress("Fetching price and profile")
-        info_c = record("Price and profile", self._info(symbol, force))
+        info_c = record(PRICE_SOURCE, self._info(symbol, force))
         info = info_c.payload
         ccy, fin = fin_currency_of(info)
 
@@ -153,7 +156,11 @@ class DataService:
             got = self._info(symbol)
             ccy, fin = fin_currency_of(got.payload)
             rate = 1.0 if ccy == fin else self._fx(fin, ccy).payload["rate"]
-            return peer_from_info(symbol, got.payload, rate, self.provider, iso(got.fetched_at))
+            try:
+                statements = self._statements(symbol, got.payload).payload
+            except Exception:           # only price / book needs them
+                statements = EMPTY_STATEMENTS
+            return peer_from_info(symbol, got.payload, statements, rate, self.provider, iso(got.fetched_at))
         except NotFound:
             return Peer(symbol, symbol, {}, missing("not found"), "not found")
         except Exception as exc:
@@ -169,47 +176,58 @@ def _split(info: dict) -> tuple[str, float] | None:
         return None
 
 
-def peer_from_info(symbol: str, info: dict, rate: float, provider: Provider, fetched_at: str) -> Peer:
+def peer_from_info(symbol: str, info: dict, statements: dict, rate: float, provider: Provider, fetched_at: str) -> Peer:
     """Peer multiples from raw figures, so a peer reporting in another currency is handled the same way.
 
     `rate` converts the peer's reporting currency to its price currency. Yahoo's own ratio
-    fields are not used where they could mix the two.
+    fields are not used where they could mix the two. Book value comes from the balance sheet,
+    because Yahoo's bookValue is per share of another class, or in another currency, for some companies.
     """
     ccy, div = major_currency(info.get("currency") or "")
     fin_raw = info.get("financialCurrency") or ccy
     fin, fin_div = major_currency(fin_raw)
-    get = lambda key: number(info.get(key))
-    price = get("currentPrice") or get("regularMarketPrice")
-    price = price / div if price else None
-    shares = get("impliedSharesOutstanding") or get("sharesOutstanding")
-    cap = price * shares if price and shares else None
-    fx = rate / fin_div
+    note = f"{fin} to {ccy} at {rate:.6g}" if fin != ccy else ""
+    base = dict(source=provider.name, fetched_at=fetched_at, url=provider.url(symbol, "key-statistics"))
+
+    def raw(*keys, scale=1.0, fx="") -> Figure:
+        for key in keys:
+            v = number(info.get(key))
+            if v is not None:
+                return Figure(v * scale, field=key, fx=fx, **base)
+        return missing(f"{provider.name} did not report {keys[0]}")
 
     def money(key):
-        return get(key) * fx if get(key) is not None else None
+        return raw(key, scale=rate / fin_div, fx=note)
 
-    def fig(top, bottom, formula):
-        ok = top is not None and bottom is not None and bottom > 0
-        return (Figure(top / bottom, source=provider.name, formula=formula, fetched_at=fetched_at,
-                       url=provider.url(symbol, "key-statistics"),
-                       fx=f"{fin} to {ccy} at {rate:.6g}" if fin != ccy else "") if ok
-                else missing(f"{formula} is not available or not positive"))
+    def product(a: Figure, b: Figure, formula, names) -> Figure:
+        return calc(a.value * b.value if a.ok and b.ok else None, formula, dict(zip(names, (a, b))))
 
+    def ratio(top: Figure, bottom: Figure, a: str, b: str) -> Figure:
+        ok = top.ok and bottom.ok and bottom.value > 0
+        return calc(top.value / bottom.value if ok else None, f"{a} / {b}", {a: top, b: bottom},
+                    reason=f"{b} is zero or negative" if top.ok and bottom.ok and not ok else "")
+
+    price = raw("currentPrice", "regularMarketPrice", scale=1 / div, fx=f"divided by {div}" if div != 1 else "")
+    shares = raw("impliedSharesOutstanding", "sharesOutstanding")
+    cap = product(price, shares, "price x shares outstanding", ("price", "shares outstanding"))
+    gm = raw("grossMargins")
     revenue, debt, cash = money("totalRevenue"), money("totalDebt"), money("totalCash")
-    gm = get("grossMargins")
-    gross = revenue * gm if revenue is not None and gm else None
-    ev = cap + debt - cash if None not in (cap, debt, cash) else None
-    fcf = money("freeCashflow")
-    fwd_eps = get("forwardEps") if fin == ccy and div == 1 else None
+    gross = product(revenue, gm, "revenue x gross margin", ("revenue", "gross margin"))
+    ev = calc(cap.value + debt.value - cash.value if cap.ok and debt.ok and cash.ok else None,
+              "market cap + debt - cash", {"market cap": cap, "debt": debt, "cash": cash})
+    series = build_series({"balance": statements.get("balance", {})}, source=provider.name,
+                          urls={"balance": provider.url(symbol, "balance-sheet")}, fetched_at=fetched_at,
+                          rate=rate, fx_note=note, fin_div=fin_div)
+    equity = next(iter(series["equity"].values()), missing("no equity in the balance sheet"))
+    fwd_eps = raw("forwardEps") if fin == ccy and div == 1 else missing("the currency of the consensus EPS is not stated")
     multiples = {
-        "pe": fig(cap, money("netIncomeToCommon"), "market cap / trailing net income"),
-        "fwd_pe": fig(price, fwd_eps, "price / consensus forward EPS"),
-        "pfcf": fig(cap, fcf, "market cap / trailing free cash flow"),
-        "ev_ebitda": fig(ev, money("ebitda"), "enterprise value / trailing EBITDA"),
-        "ps": fig(cap, revenue, "market cap / trailing revenue"),
-        "pgp": fig(cap, gross, "market cap / trailing gross profit"),
-        "pb": fig(price, money("bookValue"), "price / book value per share"),
+        "pe": ratio(cap, money("netIncomeToCommon"), "market cap", "trailing net income"),
+        "fwd_pe": ratio(price, fwd_eps, "price", "consensus forward EPS"),
+        "pfcf": ratio(cap, money("freeCashflow"), "market cap", "trailing free cash flow"),
+        "ev_ebitda": ratio(ev, money("ebitda"), "enterprise value", "trailing EBITDA"),
+        "ps": ratio(cap, revenue, "market cap", "trailing revenue"),
+        "pgp": ratio(cap, gross, "market cap", "trailing gross profit"),
+        "pb": ratio(cap, equity, "market cap", "equity in the latest annual balance sheet"),
     }
-    margin = (Figure(gm, source=provider.name, field="grossMargins", fetched_at=fetched_at, url=provider.url(symbol))
-              if gm else missing("gross margin not reported"))
-    return Peer(symbol, info.get("longName") or info.get("shortName") or symbol, multiples, margin)
+    gm = gm if gm.ok and gm.value else missing("gross margin not reported")
+    return Peer(symbol, info.get("longName") or info.get("shortName") or symbol, multiples, gm)

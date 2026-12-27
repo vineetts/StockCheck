@@ -45,7 +45,8 @@ def test_peer_multiples(run):
     a = run("MATR", ["PEERA", "PEERB"])
     m = {k: round(f.value, 4) for k, f in a.valuation.multiples.items()}
     # PEERA: market cap 2000. PEERB: market cap 3000, negative free cash flow left out.
-    assert m == {"pe": 17.5, "fwd_pe": 15.5, "pfcf": 20.0, "fwd_pfcf": 20.0, "ev_ebitda": 10.0, "ps": 2.5, "pgp": 5.5, "pb": 2.5}
+    # P/B from the balance sheet: 2000 / 800 and 3000 / 800; Yahoo's bookValue field is ignored.
+    assert m == {"pe": 17.5, "fwd_pe": 15.5, "pfcf": 20.0, "fwd_pfcf": 20.0, "ev_ebitda": 10.0, "ps": 2.5, "pgp": 5.5, "pb": 3.125}
 
 
 def test_wacc_and_dcf_inputs(run):

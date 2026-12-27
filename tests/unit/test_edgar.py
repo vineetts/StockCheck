@@ -120,6 +120,13 @@ def test_latest_filing_wins_and_only_annual_10k_counts():
                                           "url": "https://www.sec.gov/Archives/edgar/data/1234/000126000001/"}}
 
 
+def test_quarters_inside_a_10k_are_ignored():
+    r = raw()
+    tag = r["facts"]["us-gaap"]["Revenues"]["units"]["USD"]
+    tag.append(entry("2025-12-31", 270e6, start="2025-10-01", filed="2026-03-01"))      # filed later, still a quarter
+    assert extract(r, CIK)["revenue"]["2025-12-31"]["value"] == 1080e6
+
+
 @respx.mock
 def test_retry_then_give_up():
     route = respx.get(TICKERS_URL).mock(side_effect=[httpx.Response(503), httpx.Response(200, json={})])

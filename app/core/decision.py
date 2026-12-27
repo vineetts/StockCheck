@@ -43,6 +43,8 @@ def required_mos(c: Company, m: Metrics, phase: int | None, market: Market, area
     nd = m.v("net_debt_ebitda")
     if nd is not None and nd > r["high_debt_to_ebitda"]:
         steps.append((f"Net debt {nd:.1f}x EBITDA", r["high_debt"]))
+    elif not m.is_bank and (m.v("net_debt") or 0) > 0 and m["ebitda"].ok and m.v("ebitda") <= 0:
+        steps.append(("Net debt with no EBITDA to service it", r["high_debt"]))
     years, gone = int(m.v("history_years") or 0), m.missing_inputs
     if years < r["thin_data_years"] or len(gone) > r["thin_data_missing"]:
         why = f"{years} years of history" if years < r["thin_data_years"] else f"{len(gone)} key inputs not available"

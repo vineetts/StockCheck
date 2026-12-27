@@ -33,9 +33,9 @@ class Cache:
                         (key, now, ttl_s, json.dumps(payload, allow_nan=False)))
         return now
 
-    def fetch(self, key: str, ttl_s: float, load: Callable[[], Any], *, force: bool = False,
+    def fetch(self, key: str, ttl_s: float | Callable[[Any], float], load: Callable[[], Any], *, force: bool = False,
               still_good: Callable[[Any], bool] = lambda payload: True) -> Cached:
-        """Fresh cache entry, else load; if loading fails, an expired entry marked stale."""
+        """`ttl_s` may depend on the payload. Fresh cache entry, else load; if loading fails, an expired entry marked stale."""
         hit = self.get(key)
         if hit and not force and self.clock() - hit[1] < hit[2] and still_good(hit[0]):
             return Cached(hit[0], hit[1], "cached")
@@ -45,4 +45,5 @@ class Cache:
             if hit:
                 return Cached(hit[0], hit[1], "stale", f"{type(exc).__name__}: {exc}")
             raise
-        return Cached(payload, self.put(key, payload, ttl_s), "fetched")
+        ttl = ttl_s(payload) if callable(ttl_s) else ttl_s
+        return Cached(payload, self.put(key, payload, ttl), "fetched")
