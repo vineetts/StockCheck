@@ -1,0 +1,206 @@
+from datetime import datetime, timezone
+
+import pandas as pd
+import pytest
+
+from app.config import load, merge
+from app.data import yahoo
+from app.data.provenance import number
+from app.data.registry import market_of, markets, quote_ttl, to_symbol
+from app.data.service import DataService, _split
+from app.data.yahoo import NotFound, YahooProvider
+
+
+# ---------------------------------------------------------------- config and registry
+def test_user_config_is_merged(tmp_path):
+    f = tmp_path / "c.toml"
+    f.write_text("[mos]\nbase = 0.2\n[markets.AU]\nrf = 0.05\n")
+    cfg = load(f)
+    assert cfg["mos"]["base"] == 0.2 and cfg["mos"]["max"] == 0.40
+    assert markets(cfg)["AU"].rf == 0.05 and markets(cfg)["AU"].suffix == ".AX"
+
+
+def test_a_market_needs_only_a_registry_entry(cfg):
+    new = {"name": "New Zealand", "suffix": ".NZ", "currency": "NZD", "tz": "Pacific/Auckland"}
+    cfg = merge(cfg, {"markets": {"NZ": {**cfg["markets"]["AU"], **new}}})
+    assert market_of("AIR.NZ", cfg).key == "NZ" and to_symbol("air", markets(cfg)["NZ"], cfg) == "AIR.NZ"
+
+
+@pytest.mark.parametrize("raw, market, want", [
+    ("brk.b", "US", "BRK-B"), (" bhp ", "AU", "BHP.AX"), ("BHP.AX", "US", "BHP.AX"), ("7203", "JP", "7203.T"),
+    ("NOVO-B", "DK", "NOVO-B.CO"), ("", "US", "")])
+def test_to_symbol(raw, market, want):
+    assert to_symbol(raw, markets()[market]) == want
+
+
+def test_price_ttl():
+    us = markets()["US"]
+    at = lambda *a: datetime(*a, tzinfo=timezone.utc)
+    assert quote_ttl(us, at(2026, 3, 4, 17), 900) == 900                       # Wednesday noon in New York
+    assert quote_ttl(us, at(2026, 3, 4, 22), 900) == 16.5 * 3600               # after close, to 14:30 UTC next day
+    assert quote_ttl(us, at(2026, 3, 7, 14, 30), 900) == 47 * 3600             # Saturday to Monday, clocks go forward
+    assert quote_ttl(us, at(2026, 3, 4, 14, 29, 50), 900) == 900               # never below the minimum
+
+
+# ---------------------------------------------------------------- cache
+def test_cache_expiry_force_and_stale_fallback(cache, clock):
+    calls = []
+    load_ = lambda: calls.append(1) or len(calls)
+    assert [cache.fetch("k", 100, load_).payload for _ in range(2)] == [1, 1]
+    clock.now += 101
+    assert cache.fetch("k", 100, load_).payload == 2
+    assert cache.fetch("k", 100, load_, force=True).payload == 3
+
+    def down():
+        raise ConnectionError("down")
+    clock.now += 101
+    got = cache.fetch("k", 100, down)
+    assert (got.payload, got.status) == (3, "stale") and "down" in got.error
+    with pytest.raises(ConnectionError):
+        cache.fetch("other", 100, down)
+
+
+# ---------------------------------------------------------------- service
+def test_second_run_uses_the_cache(service, provider):
+    service.company("MATR")
+    n = len(provider.calls)
+    c = service.company("MATR")
+    assert len(provider.calls) == n and {s.status for s in c.sources} == {"cached", "skipped"}
+
+
+def test_new_fiscal_year_refreshes_statements(service, provider, clock):
+    service.company("MATR")
+    clock.now += 86400
+    provider.companies["MATR"]["info"]["lastFiscalYearEnd"] = datetime(2026, 12, 31, tzinfo=timezone.utc).timestamp()
+    service.company("MATR")
+    assert sum(c[0] == "statements" for c in provider.calls) == 2
+
+
+def test_offline_uses_stale_data_and_says_so(run, provider, clock):
+    run("MATR")
+    clock.now += 30 * 86400
+    provider.fail = {"info", "statements", "forward_eps"}
+    a = run("MATR")
+    assert a.decision.label == "Buy" and a.confidence == "Medium"
+    assert sum(g.status == "warn" and "Freshness" in g.check for g in a.gate) == 3
+
+
+@pytest.mark.parametrize("down, label", [("forward_eps", "Buy"), ("statements", "Blocked")])
+def test_one_source_down_does_not_crash(run, provider, down, label):
+    provider.fail = {down}
+    a = run("MATR")
+    assert a.decision.label == label and any(s.status == "failed" for s in a.company.sources)
+
+
+def test_missing_exchange_rate_blocks(run, provider):
+    provider.fail = {"fx"}
+    a = run("MINE.AX")
+    assert a.decision.label == "Blocked" and "exchange rate" in " ".join(a.decision.detail)
+    assert not a.company.series["revenue"] and a.company.series["shares"]
+
+
+def test_unknown_ticker_and_bad_peer(service):
+    with pytest.raises(NotFound):
+        service.company("NOPE")
+    good, bad = service.peers(["PEERA", "NOPE"])
+    assert good.multiples["pe"].value == pytest.approx(20) and bad.error == "not found"
+
+
+def test_pence_become_pounds(service):
+    c = service.company("PENC.L")
+    assert (c.currency, c.fact("price").value) == ("GBP", 15.0) and "divided by 100" in c.fact("price").fx
+    assert c.series["revenue"]["2025-12-31"].value == 1080e6
+
+
+def test_consensus_currency_is_never_guessed(service, provider):
+    mine = provider.companies["MINE.AX"]
+    mine["forward"] = {"eps": 2.0, "currency": "USD"}
+    f = service.company("MINE.AX").fact("forward_eps")
+    assert f.value == pytest.approx(3.0) and "USD to AUD" in f.fx
+    provider.companies["PENC.L"]["info"]["forwardEps"] = 1.6
+    assert "not stated" in service.company("PENC.L").fact("forward_eps").reason
+
+
+def test_fcf_is_derived_when_the_row_is_missing(service, provider):
+    del provider.companies["MATR"]["statements"]["cashflow"]["Free Cash Flow"]
+    f = service.company("MATR").series["fcf"]["2025-12-31"]
+    assert f.value == 160e6 and "capex" in f.formula
+
+
+def test_funds_are_blocked(run, provider):
+    provider.companies["MATR"]["info"]["quoteType"] = "ETF"
+    assert "ETF" in run("MATR").decision.detail[0]
+
+
+def test_all_share_classes_are_counted(service, provider):
+    provider.companies["MATR"]["info"]["sharesOutstanding"] = 60e6
+    assert service.company("MATR").fact("shares").value == 100e6
+
+
+def test_search(service):
+    assert [r["symbol"] for r in service.search("matr")] == ["MATR"]
+
+
+def test_split_factor():
+    day = datetime(2026, 1, 5, tzinfo=timezone.utc).timestamp()
+    assert _split({"lastSplitFactor": "10:1", "lastSplitDate": day}) == ("2026-01-05", 10)
+    assert _split({}) is None and _split({"lastSplitFactor": "x", "lastSplitDate": day}) is None
+
+
+# ---------------------------------------------------------------- Yahoo adapter, with yfinance replaced
+class FakeTicker:
+    info = {"quoteType": "EQUITY", "currentPrice": 10.0, "currency": "USD", "secretField": "dropped"}
+    income_stmt = pd.DataFrame({pd.Timestamp("2024-12-31"): [1.0, float("nan")], pd.Timestamp("2025-12-31"): [2.0, 3.0]},
+                               index=["Total Revenue", "Gross Profit"])
+    balance_sheet = cashflow = pd.DataFrame()
+    earnings_estimate = pd.DataFrame({"avg": [1.0, 1.2], "numberOfAnalysts": [5, 4], "currency": ["USD", "USD"]}, index=["0y", "+1y"])
+
+    def history(self, **kw):
+        return pd.DataFrame({"Close": [1.4, 1.5]}, index=pd.to_datetime(["2026-03-02", "2026-03-03"]))
+
+
+@pytest.fixture
+def yahoo_provider(monkeypatch):
+    p = YahooProvider(attempts=3, backoff_s=0)
+    ticker = FakeTicker()
+    monkeypatch.setattr(YahooProvider, "_ticker", staticmethod(lambda symbol: ticker))
+    return p, ticker
+
+
+def test_yahoo_shapes(yahoo_provider):
+    p, _ = yahoo_provider
+    assert p.info("X") == {"quoteType": "EQUITY", "currentPrice": 10.0, "currency": "USD"}
+    assert p.statements("X")["income"] == {"Total Revenue": {"2025-12-31": 2.0, "2024-12-31": 1.0}, "Gross Profit": {"2025-12-31": 3.0}}
+    assert p.forward_eps("X") == {"eps": 1.2, "currency": "USD", "analysts": 4.0}
+    assert p.fx("USD", "AUD")["rate"] == 1.5
+
+
+def test_yahoo_empty_answers_are_errors(yahoo_provider):
+    p, t = yahoo_provider
+    t.info, t.income_stmt = {}, pd.DataFrame()
+    with pytest.raises(NotFound):
+        p.info("X")
+    with pytest.raises(ValueError):
+        p.statements("X")
+
+
+def test_yahoo_retries(yahoo_provider):
+    p, _ = yahoo_provider
+    tries = []
+
+    def flaky():
+        tries.append(1)
+        if len(tries) < 3:
+            raise ConnectionError
+        return "ok"
+    assert p._retry(flaky) == "ok" and len(tries) == 3
+
+
+def test_number():
+    assert [number(x) for x in ("1.5", None, float("nan"), float("inf"), "x", True)] == [1.5, None, None, None, None, None]
+
+
+def test_only_the_adapter_imports_yfinance():
+    from app.config import ROOT
+    users = [f.name for f in (ROOT / "app").rglob("*.py") if "import yfinance" in f.read_text()]
+    assert users == [yahoo.__file__.rsplit("/", 1)[-1]]

@@ -1,0 +1,2 @@
+[browser]
+gatherUsageStats = false    # SPEC §1.3: no network calls beyond the data sources
