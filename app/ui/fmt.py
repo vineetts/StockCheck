@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from app.core.metrics import years_between
 from app.data.provenance import Figure
 
 NA = "not available"
@@ -74,3 +75,10 @@ def auto(x: float) -> str:
     if abs(x) >= 1e6:
         return big(x)
     return f"{x:,.4f}".rstrip("0").rstrip(".") if abs(x) < 100 else f"{x:,.2f}"
+
+
+def growth_label(period: str) -> str:
+    """period is "<older date> to <newer date>"."""
+    older, _, newer = period.partition(" to ")
+    years = years_between(newer, older) if newer else 1
+    return "Latest year's growth" if years <= 1.5 else f"Yearly growth, last {years:.0f} years"

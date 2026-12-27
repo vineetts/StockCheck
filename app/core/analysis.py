@@ -154,6 +154,13 @@ def _notes(a: Analysis, cfg: dict) -> list[str]:
     if m.op_income_conflict:
         out.append(f"{m.op_income_conflict} The phase, margins and checks may be wrong. Compare with the annual report and "
                    "set the phase yourself if needed.")
+    if not c.industry:
+        out.append("The source gave no industry, so the rules for banks, REITs, software and cyclical companies were not "
+                   "applied. If this is one of those, the result may be wrong.")
+    if gaps := data_gate.missing_years(c):
+        out.append(f"There is {gaps}, so growth across the gap is a yearly average.")
+    if c.fact("shares").ok and c.fact("shares").estimate:
+        out.append(f"Share count: {c.fact('shares').estimate}. Every per-share value depends on it.")
     bad = [p.symbol for p in a.peers if p.error]
     if bad:
         out.append(f"No data for peer {', '.join(bad)}, so it is not counted. Check the ticker.")

@@ -17,7 +17,7 @@ from app.data.company import Company
 from app.data.registry import market_of, markets, to_symbol
 from app.data.service import Peer
 from app.ui import runtime
-from app.ui.fmt import big, md, money, pct, pts, score, signed_pct, status, tree, when
+from app.ui.fmt import big, growth_label, md, money, pct, pts, score, signed_pct, status, tree, when
 
 DISCLAIMER = "Decision aid, not financial or tax advice."
 CREDIT = ("The lifecycle phases, the order of steps and the phase-to-method matrix are adapted from Brian Feroldi's "
@@ -249,7 +249,7 @@ def _header(a: Analysis):
     row[0].metric("Price", money(price.value, c.currency))
     row[1].metric("Fair value", money(a.fair.value, c.currency), "fragile" if a.fragile else None, delta_color="off", delta_arrow="off")
     row[2].metric("Gap to fair value", signed_pct(a.gap.value), f"needs {pct(a.mos.required, 0)}", delta_color="off", delta_arrow="off")
-    row[3].metric("Data confidence", a.confidence, "with your overrides" if changed else None, delta_color="off", delta_arrow="off")
+    row[3].metric("QA confidence", a.confidence, "with your overrides" if changed else None, delta_color="off", delta_arrow="off")
     _figures("How the headline figures were calculated",
              [("Business score", a.business, None), ("Fair value", a.fair, None), ("Gap", a.gap, pct),
               ("Expected return", er, pct), ("Price", price, None)])
@@ -330,7 +330,7 @@ def _business(a: Analysis):
            f"Revenue and operating income, {unit} of {c.currency}", ",.1f", "bar")
     m = a.metrics
     _figures("Figures and sources", [("Revenue", m["revenue"], big), ("Revenue growth a year", m["revenue_cagr"], pct),
-                                     ("Latest year's growth", m["revenue_yoy"], pct), ("Operating income", m["operating_income"], big),
+                                     (growth_label(m["revenue_yoy"].period), m["revenue_yoy"], pct), ("Operating income", m["operating_income"], big),
                                      ("Net margin", m["net_margin"], pct)])
 
 
@@ -480,7 +480,7 @@ def _context(a: Analysis):
 
 
 def _qa(a: Analysis):
-    st.metric("Data confidence", a.confidence)
+    st.metric("QA confidence", a.confidence)
     for i in a.gate:
         st.markdown(f"{status(i.status)} **{md(i.check)}** ({i.status}): {md(i.detail)}")
     st.caption("AI agents run: none. AI cost: 0. Claims removed: none.")

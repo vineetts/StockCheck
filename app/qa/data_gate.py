@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from app.core.metrics import years_between
 from app.data.company import Company
 
 
@@ -31,6 +32,9 @@ def run(c: Company, cfg: dict, today: date) -> list[GateItem]:
     if c.quote_type and c.quote_type != "EQUITY":
         out.append(GateItem("Security type", "block",
                             f"{c.quote_type} is not a company share. Funds are handled in the portfolio (Phase 4)."))
+    elif not c.industry:
+        out.append(GateItem("Industry", "warn", "the source did not give one, so the rules for banks, REITs, software "
+                            "and cyclical companies could not be applied"))
 
     for s in c.sources:
         if s.status == "stale":
@@ -43,6 +47,10 @@ def run(c: Company, cfg: dict, today: date) -> list[GateItem]:
             out.append(GateItem(f"Source: {s.name}", "not run", s.detail))
         else:
             out.append(GateItem(f"Freshness: {s.name}", "pass", f"{s.status}, {s.fetched_at}"))
+    if shares.ok and shares.estimate:
+        out.append(GateItem("Share count", "warn", f"{shares.estimate}. Every per-share value depends on it"))
+    if gaps := missing_years(c):
+        out.append(GateItem("Gap in the years", "warn", gaps))
     if years:
         newest = max(c.series["revenue"])
         months = (today - date.fromisoformat(newest)).days / 30.44
@@ -60,6 +68,13 @@ def run(c: Company, cfg: dict, today: date) -> list[GateItem]:
     if not c.recon:
         out.append(GateItem("Two-source check", "not run", "no figures from a second source to compare"))
     return out
+
+
+def missing_years(c: Company) -> str:
+    """Says where annual revenue skips a year, because growth is then an average over the gap."""
+    periods = sorted(c.series.get("revenue") or {})
+    gaps = [f"{a} and {b}" for a, b in zip(periods, periods[1:]) if years_between(b, a) > 1.5]
+    return f"no annual revenue between {', or between '.join(gaps)}" if gaps else ""
 
 
 def blocked(items: list[GateItem]) -> list[str]:

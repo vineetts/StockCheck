@@ -9,6 +9,7 @@ from app.data.provenance import number
 from app.data.registry import market_of, markets, quote_ttl, to_symbol
 from app.data.service import DataService, _split
 from app.data.yahoo import NotFound, YahooProvider
+from app.ui.fmt import growth_label
 
 
 # ---------------------------------------------------------------- config and registry
@@ -181,6 +182,7 @@ def test_share_count_falls_back_to_the_balance_sheet(run, provider):
     f = a.company.fact("shares")
     assert f.value == 100e6 and "2025-12-31" in f.estimate and a.decision.label == "Buy"
     assert a.peers[0].multiples["pe"].value == pytest.approx(20)
+    assert a.confidence == "Medium" and any("Share count" in n for n in a.notes)
 
 
 def test_unknown_price_currency_blocks(run, provider):
@@ -188,6 +190,24 @@ def test_unknown_price_currency_blocks(run, provider):
     del info["currency"], info["financialCurrency"]
     a = run("PENC.L")
     assert a.decision.label == "Blocked" and "currency" in a.decision.detail[0]
+
+
+def test_missing_industry_is_flagged(run, provider):
+    assert not any(g.check == "Industry" for g in run("HYPR").gate)
+    provider.companies["MATR"]["info"].pop("industry")
+    a = run("MATR")
+    assert any(g.check == "Industry" and g.status == "warn" for g in a.gate) and a.confidence == "Medium"
+
+
+def test_missing_year_is_flagged(run, provider):
+    for statement in provider.companies["MATR"]["statements"].values():
+        for row in statement.values():
+            row.pop("2024-12-31", None)
+    a = run("MATR")
+    warning, = (g for g in a.gate if g.check == "Gap in the years")
+    assert "2023-12-31 and 2025-12-31" in warning.detail and any("yearly average" in n for n in a.notes)
+    assert growth_label(a.metrics["revenue_yoy"].period) == "Yearly growth, last 2 years"
+    assert growth_label("2024-06-30 to 2025-06-30") == "Latest year's growth" == growth_label("")
 
 
 def test_peer_equity_is_converted(service, provider):

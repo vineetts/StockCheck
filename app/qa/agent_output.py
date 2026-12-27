@@ -69,7 +69,8 @@ _NOT_FIGURES = re.compile(
 _UNITS = r"(?:per ?cent|percent|percentage points?|points?|times|fold|thousand|million|billion|trillion)"
 _WORDS = (r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|"
           r"seventy|eighty|ninety|(?:a )?hundred|half a|a quarter|a third)")
-_IN_WORDS = re.compile(rf"\b(?:doubl|tripl|quadrupl|halv)(?:ed|es|ing)\b|\b{_WORDS}(?:[- ]{_WORDS})*[- ]{_UNITS}\b", re.IGNORECASE)
+_IN_WORDS = re.compile(rf"\b(?:doubl|tripl|quadrupl|halv)(?:ed|es|ing)\b(?! down)|\b{_WORDS}(?:[- ]{_WORDS})*(?:[- ]{_UNITS}|fold)\b"
+                       r"|\bby (?:a|one)[- ](?:half|third|quarter|fifth|tenth)\b", re.IGNORECASE)
 _CODES = "USD|AUD|NZD|CAD|HKD|SGD|EUR|GBP|JPY|INR|CHF|SEK|NOK|DKK|CNY"
 _SYMBOLS = {"€": {"EUR"}, "£": {"GBP"}, "¥": {"JPY", "CNY"}, "₹": {"INR"}, "US$": {"USD"}, "A$": {"AUD"}, "AU$": {"AUD"},
             "NZ$": {"NZD"}, "C$": {"CAD"}, "HK$": {"HKD"}, "S$": {"SGD"}, "$": {"USD", "AUD", "NZD", "CAD", "HKD", "SGD"}}
@@ -83,6 +84,10 @@ class Number:
     percent: bool
     start: int                      # position in the normalised text
     currencies: frozenset = frozenset()     # those the wording allows; empty when none is stated
+
+    @property
+    def end(self) -> int:
+        return self.start + len(self.written)
 
 
 def find_numbers(text: str) -> list[Number]:
@@ -118,57 +123,84 @@ def numbers_in(text: str) -> list[tuple[str, float, bool]]:
 
 
 _DOWN = r"fell|fall(?:s|en|ing)?|declin\w*|down|drop\w*|decreas\w*|shr[aiu]nk\w*|contract(?:ed|ing|s)|lower|lost|narrow(?:ed|er|ing)|slid"
-_UP = r"rose|ris(?:e|es|en|ing)|gr[eo]w\w*|up|increas\w*|expand\w*|higher|gain\w*|climb\w*|widen\w*|improv\w*"
+_UP = r"rose|ris(?:e|es|en|ing)|gr[eo]w(?!th)\w*|up|increas\w*|expand\w*|higher|gain\w*|climb\w*|widen\w*|improv\w*"
 _DIRECTION = re.compile(rf"\b(?:(?P<down>{_DOWN})|(?P<up>{_UP}))\b", re.IGNORECASE)
 _CLAUSE = re.compile(r"[;.](?=\s|$)|\b(?:and|while|whereas|but)\b", re.IGNORECASE)
 # Fields that identify or locate something, rather than state it.
 _NOT_TEXT = {"source_id", "passage", "page", "url", "date", "source_title", "written", "fact", "id", "ticker",
              "category", "sentiment", "affects", "area"}
 _NEGATIVE = re.compile(r"\b(?:loss(?:es)?|negative|minus|deficit|outflow|burn(?:ed|t|ing)?|net cash)\b", re.IGNORECASE)
-_DENIED = re.compile(r"(?:\bnot|\bnever|n't)(?: (?:at|about|around|by|to))?\s*$", re.IGNORECASE)
+_DENIED = re.compile(r"(?:\bnot|\bnever|\bhardly|n't)(?: (?:at|about|around|by|to))?\s*$", re.IGNORECASE)
 _PRONOUN = re.compile(r"^\W*(?:it|this|that|they|these|those)\b", re.IGNORECASE)
 
 
-def _clause(text: str, at: int, length: int) -> tuple[str, str]:
-    """(the clause stating the number at this position, the same plus what a leading "it" refers to)."""
+def _clause(text: str, n: Number) -> tuple[int, int]:
+    """Span of the clause stating the number. One that starts with "it" also takes in the clause before."""
     breaks = list(_CLAUSE.finditer(text))
-    before = [m for m in breaks if m.end() <= at]
+    before = [m for m in breaks if m.end() <= n.start]
     start = before[-1].end() if before else 0
-    end = min((m.start() for m in breaks if m.start() >= at + length), default=len(text))
-    clause = text[start:end]
-    if before and before[-1].group() not in ";." and _PRONOUN.match(clause):
-        return clause, text[before[-2].end() if len(before) > 1 else 0:end]
-    return clause, clause
+    end = min((m.start() for m in breaks if m.start() >= n.end), default=len(text))
+    if before and before[-1].group() not in ";." and _PRONOUN.match(text[start:end]):
+        start = before[-2].end() if len(before) > 1 else 0
+    return start, end
 
 
-def _mentions(clause: str, fact: Fact) -> bool:
-    return any(normalise(n).lower() in clause.lower() for n in (fact.name, *fact.aliases))
+@dataclass(frozen=True)
+class Mention:
+    start: int
+    end: int
+    fact: Fact
+    full_name: bool
 
 
-def _refers_to(clause: str, context: str, fact: Fact) -> bool:
-    """The clause names the fact, or reads like "Revenue was $1bn and it rose 8%" for revenue growth."""
-    if _mentions(context, fact):
-        return True
-    measure = re.sub(r" (?:growth|change)$", "", normalise(fact.name).lower())
-    return bool(fact.change and context != clause and _DIRECTION.search(clause)
-                and re.match(rf"\W*(?:the |total )?{re.escape(measure)} (?:was|is|were|are|reached|hit|came|stood|totall?ed)\b",
-                             context, re.IGNORECASE))
+def _mentions(n: Number, text: str, facts: list[Fact]) -> list[Mention]:
+    """Where the number's clause names a fact of the same kind as the number."""
+    start, end = _clause(text, n)
+
+    def find(words: str, fact: Fact, full_name: bool) -> list[Mention]:
+        pattern = re.compile(rf"(?<!\w){re.escape(normalise(words))}(?!\w)(?! per\b)", re.IGNORECASE)
+        return [Mention(m.start(), m.end(), fact, full_name) for m in pattern.finditer(text, start, end)]
+
+    found = [m for f in facts for i, words in enumerate((f.name, *f.aliases)) for m in find(words, f, i == 0)]
+    # "Operating margin change" does not name the operating margin.
+    found = [m for m in found if not any(
+        o.full_name and o.start <= m.start and m.end <= o.end and o.end - o.start > m.end - m.start for o in found)]
+    found = [m for m in found if _same_kind(n, m.fact)]
+    if n.percent:                   # "Revenue, up 8%" states revenue growth
+        for f in facts:
+            measure = re.sub(r" (?:growth|change)$", "", f.name)
+            if f.change and measure != f.name:
+                found += [m for m in find(measure, f, False) if _DIRECTION.search(text, m.end, min(end, n.end + 12))]
+    return found
+
+
+def _named(n: Number, text: str, facts: list[Fact]) -> list[Mention]:
+    """The nearest mention before the number, or after it if there is none. Several facts can share the wording."""
+    found = _mentions(n, text, facts)
+    ends = [o.end for o in find_numbers(text)]
+    # In "8% revenue growth, 50% gross margin" the first name already belongs to the first number.
+    before = [m for m in found if m.start < n.start and not any(e <= m.start and not text[e:m.start].strip() for e in ends)]
+    after = [m for m in found if m.start >= n.end]
+    at = max(m.start for m in before) if before else min((m.start for m in after), default=None)
+    return [m for m in before + after if m.start == at]
 
 
 def _same_kind(n: Number, fact: Fact) -> bool:
     return n.percent == (fact.kind == "percent")
 
 
-def _disagreement(n: Number, fact: Fact, text: str, cfg: dict) -> str:
+def _disagreement(n: Number, fact: Fact, text: str, facts: list[Fact], cfg: dict) -> str:
     """Why this number does not state this fact correctly, or ""."""
     g = cfg["agent_gate"]
     if not _same_kind(n, fact):
         return f"{n.written} is not the same kind of figure as {fact.name}"
-    clause, context = _clause(text, n.start, len(n.written))
     if _DENIED.search(text[:n.start]):
         return f"{n.written} is denied rather than stated"
-    if not _refers_to(clause, context, fact):
+    mention = next((m for m in _named(n, text, facts) if m.fact == fact), None)
+    if not mention:
         return f"{n.written} is given as {fact.name}, but the text does not say so"
+    if re.match(r" (?:per|a|each) share\b", text[n.end:], re.IGNORECASE) and "per share" not in fact.name.lower():
+        return f"{n.written} is given per share, but {fact.name} is a total"
     if fact.currency and n.currencies and fact.currency not in n.currencies:
         return f"{n.written} is in the wrong currency, {fact.name} is in {fact.currency}"
     actual, tolerance = abs(fact.value), g["number_tolerance"] * abs(fact.value)
@@ -176,22 +208,33 @@ def _disagreement(n: Number, fact: Fact, text: str, cfg: dict) -> str:
         actual, tolerance = actual * 100, g["percent_tolerance_pts"]
     if abs(n.value - actual) > tolerance + 1e-9:
         return f"{n.written} differs from {fact.name} in the data layer"
-    if n.value and _stated_negative(n, clause, text, fact) != (fact.value < 0):
+    if n.value and _stated_negative(n, mention, text) != (fact.value < 0):
         return f"{n.written} has the wrong sign or direction for {fact.name}"
     return ""
 
 
-def _stated_negative(n: Number, clause: str, text: str, fact: Fact) -> bool:
+def _stated_negative(n: Number, mention: Mention, text: str) -> bool:
+    """Reads only the words about this number: from its name, or from the previous number, up to the next one."""
     if n.written.startswith("-") or text[:n.start].endswith("("):
         return True
-    # "growth fell to 8%" gives the level reached, so "fell" is not the sign of the 8%.
-    if fact.change and not re.search(r"\bto\s?$", text[:n.start]):
-        at = clause.find(n.written)
-        nearest = min(_DIRECTION.finditer(clause), default=None,
-                      key=lambda m: min(abs(m.end() - at), abs(m.start() - at - len(n.written))))
-        if nearest:
-            return bool(nearest["down"])
-    return bool(_NEGATIVE.search(clause))
+    start, end = _clause(text, n)
+    others = find_numbers(text)
+    if mention.start < n.start:
+        start = mention.start
+        if text[:start].lower().endswith("negative "):
+            return True
+    else:
+        start = max([start, *(o.end for o in others if o.end <= n.start)])
+    end = min([end, *(o.start for o in others if o.start >= n.end)])
+    if _NEGATIVE.search(text, start, n.start) or re.match(rf" (?:net )?{_NEGATIVE.pattern}", text[n.end:end], re.IGNORECASE):
+        return True
+    # "Growth fell to 8%" gives the level reached, so "fell" is not the sign of the 8%.
+    if not mention.fact.change or re.search(r"\bto\s?$", text[:n.start]):
+        return False
+    words = [m for m in _DIRECTION.finditer(text, start, end)
+             if not (m.end() <= n.start and text.startswith(" than", m.end()))]      # "lower than last year at 8%"
+    nearest = min(words, default=None, key=lambda m: min(abs(m.end() - n.start), abs(m.start() - n.end)))
+    return bool(nearest and nearest["down"])
 
 
 def _nodes(value, where: str = ""):
@@ -287,13 +330,13 @@ def check(output: dict, schema: dict, sources: dict[str, Source], facts: list[Fa
 def _check_number(n: Number, text: str, names: list | None, cited, facts, by_name, cfg) -> tuple[str, str]:
     """(problem or "", severity)."""
     if names:
-        problems = [_disagreement(n, by_name[x], text, cfg) if x in by_name else f"{x} is not in the data layer" for x in names]
+        problems = [_disagreement(n, by_name[x], text, facts, cfg) if x in by_name else f"{x} is not in the data layer" for x in names]
         return ("" if "" in problems else problems[0]), "fail"
     if not any(p == n.percent and abs(v - n.value) <= 1e-9 * max(1.0, abs(v)) for v, p in cited):
         return f"{n.written} is tied to neither our data nor the cited passage", "fail"
-    ours = next((f for f in facts if _same_kind(n, f) and _refers_to(*_clause(text, n.start, len(n.written)), f)), None)
+    ours = _named(n, text, facts)
     if ours:
-        return f"{n.written} seems to state {ours.name}, so it must be listed in figures", "fail"
+        return f"{n.written} seems to state {ours[0].fact.name}, so it must be listed in figures", "fail"
     return f"{n.written} is in the cited passage but not tied to our data", "warn"
 
 

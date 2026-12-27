@@ -121,6 +121,13 @@ SEEDED = {
     "wrong currency code": (claim("Revenue was AUD 1,080 million.", **{"1,080 million": "revenue"}), "number"),
     "attached currency code": (claim("Revenue was EUR9,000 million."), "number"),
     "numbers in words": (claim("Revenue grew twenty percent."), "number"),
+    "swapped figures": (claim("Gross margin is 8%, revenue growth is 50%.", **{"8%": "revenue growth", "50%": "gross margin"}), "number"),
+    "another fact named nearer": (claim("Gross margin is 8%, helped by revenue growth.", **{"8%": "revenue growth"}), "number"),
+    "swapped, names after the numbers": (claim("It has 50% revenue growth, 8% gross margin.", **{"8%": "revenue growth", "50%": "gross margin"}), "number"),
+    "negative growth stated": (claim("Revenue growth was negative 8%.", **{"8%": "revenue growth"}), "number"),
+    "total given per share": (claim("Revenue was $1.08bn per share.", **{"$1.08bn": "revenue"}), "number"),
+    "tenfold": (claim("Revenue rose tenfold."), "number"),
+    "by a fifth": (claim("Revenue grew by a fifth."), "number"),
     "denied number": (claim("Revenue growth is not 8%.", **{"8%": "revenue growth"}), "number"),
     "doubled": (claim("Revenue doubled."), "number"),
     "wrong number in a news title": (bad(["items", 0, "title"], "Profit up 700%"), "number"),
@@ -163,6 +170,18 @@ def test_it_refers_back_within_the_sentence(cfg):
     assert gate(claim("Revenue was $1.08bn and it rose 8%.", **listed), cfg).passed
     assert not gate(claim("Revenue was $1.08bn and it fell 8%.", **listed), cfg).passed
     assert not gate(claim("Revenue per store was $1.08bn and it rose 8%.", **listed), cfg).passed
+
+
+@pytest.mark.parametrize("text, listed", [
+    ("Revenue was $1.08bn, with net income at a loss of $50m.", {"$1.08bn": "revenue", "$50m": "net income"}),
+    ("It has 8% revenue growth, 50% gross margin.", {"8%": "revenue growth", "50%": "gross margin"}),
+    ("Gross margin is 50% despite heavy losses.", {"50%": "gross margin"}),
+    ("Despite heavy losses, gross margin is 50%.", {"50%": "gross margin"}),
+    ("Revenue, up 8%, reached USD 1,080 million.", {"8%": "revenue growth", "1,080 million": "revenue"}),
+    ("Revenue growth was lower than last year at 8%.", {"8%": "revenue growth"}),
+    ("Management doubled down on pricing.", {})])
+def test_true_statements_pass(cfg, text, listed):
+    assert not gate(claim(text, **listed), cfg).issues
 
 
 def test_number_from_the_cited_passage_is_a_warning(cfg):
