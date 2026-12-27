@@ -16,6 +16,8 @@ ROWS = {
     "revenue": ("income", ["Total Revenue", "Operating Revenue"], True),
     "gross_profit": ("income", ["Gross Profit"], True),
     "operating_income": ("income", ["Operating Income", "Total Operating Income As Reported"], True),
+    "ebit": ("income", ["EBIT"], True),
+    "op_income_reported": ("income", ["Total Operating Income As Reported"], True),
     "net_income": ("income", ["Net Income Common Stockholders", "Net Income"], True),
     "net_income_total": ("income", ["Net Income"], True),
     "ebitda": ("income", ["EBITDA", "Normalized EBITDA"], True),
@@ -48,6 +50,9 @@ STATEMENT_EXISTS = {"balance": ["Total Assets", "Common Stock Equity", "Stockhol
                     "cashflow": ["Operating Cash Flow", "Cash Flowsfromusedin Operating Activities Direct",
                                  "Financing Cash Flow"]}
 ZERO_IF_UNREPORTED = {"dividends": "cashflow", "buybacks": "cashflow", "debt": "balance"}
+LABELS = {"price": "a price", "shares": "a share count", "high52": "a 52-week high", "low52": "a 52-week low",
+          "beta": "a beta", "insider_pct": "insider ownership", "analyst_target": "a price target",
+          "analyst_count": "an analyst count"}
 STATEMENT_PAGE = {"income": "financials", "balance": "balance-sheet", "cashflow": "cash-flow"}
 
 
@@ -195,7 +200,7 @@ def build_company(symbol: str, market_key: str, info: dict, statements: dict, fo
             if v is not None:
                 return Figure(v / divide * currency_fx, source=source, field=f, fetched_at=info_at, url=page,
                               as_of=iso(info.get("regularMarketTime")) if key == "price" else "", fx=note)
-        return missing(f"{source} did not report {fields[0]}")
+        return missing(f"{source} did not report {LABELS.get(key, key)}")
 
     c = Company(symbol=symbol, name=info.get("longName") or info.get("shortName") or symbol,
                 market=market_key, currency=ccy, fin_currency=fin, quote_type=info.get("quoteType") or "",
@@ -213,8 +218,8 @@ def build_company(symbol: str, market_key: str, info: dict, statements: dict, fo
         "analyst_target": fact("analyst_target", "targetMedianPrice", divide=div, note=minor),
         "analyst_count": fact("analyst_count", "numberOfAnalystOpinions"),
     }
-    if c.fact("shares").ok and c.fact("shares").value <= 0:
-        c.facts["shares"] = missing(f"{source} reported a share count of zero")
+    if not c.fact("shares").ok or c.fact("shares").value <= 0:
+        c.facts["shares"] = balance_sheet_shares(statements, source, statements_at, url(symbol, "balance-sheet"))
     if fin != ccy:
         c.facts["fx"] = (Figure(rate, source=source, field=f"{fin}{ccy}=X", as_of=fx["as_of"], fetched_at=info_at,
                                 url=url(f"{fin}{ccy}=X")) if rate
@@ -225,6 +230,16 @@ def build_company(symbol: str, market_key: str, info: dict, statements: dict, fo
     c.series = build_series(statements, source=source, urls=urls, fetched_at=statements_at,
                             rate=rate, fx_note=fx_note, fin_div=fin_div)
     return c
+
+
+def balance_sheet_shares(statements: dict, source: str, fetched_at: str, url: str) -> Figure:
+    """The newest count in the balance sheet, for companies whose profile has none."""
+    _, label = _choose_row(statements, "balance", ROWS["shares"][1])
+    period, value = max(statements["balance"][label].items()) if label else ("", 0)
+    if value <= 0:
+        return missing(f"{source} did not report a share count")
+    return Figure(value, source=source, field=label, period=period, as_of=period, fetched_at=fetched_at, url=url,
+                  estimate=f"no current count, so the balance sheet of {period} is used")
 
 
 def _forward_eps(forward, info, ccy, div, fin, rate, fx_note, source, url, fetched_at) -> Figure:

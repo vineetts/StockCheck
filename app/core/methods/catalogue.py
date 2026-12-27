@@ -55,7 +55,7 @@ def fair_multiples(peers: list, ov: Overrides, cfg: dict) -> dict[str, Figure]:
         if key in ov.fair_multiples:
             out[key] = Figure(ov.fair_multiples[key], source="your override", field=f"fair {name}")
         elif mid is not None:
-            out[key] = calc(mid, f"median of {len(used)} peers", used)
+            out[key] = calc(mid, f"median of {len(used)} peer{'s' if len(used) != 1 else ''}", used)
         else:
             out[key] = Figure(defaults[key], source="config default", field=f"default_multiples.{key}",
                               estimate="generic multiple, no usable peers")
@@ -225,7 +225,7 @@ def _dcf(out: Valuation, m: Metrics, rates, market: Market, ov: Overrides, cfg, 
     text = f"{years}-year two-stage DCF" + (", growth fading to terminal" if fade else "")
     out.values["dcf"] = floor_zero(calc(out.dcf_detail["per_share"], text, inputs))
     out.grid = [[(r, g, None if val is None else max(val, 0.0)) for r, g, val in row]
-                for row in sensitivity(x, vc["grid_discount"], vc["grid_terminal"])]
+                for row in sensitivity(x, vc["grid_discount"], vc["grid_terminal"], vc["min_grid_spread"])]
     if not price.ok:
         out.reverse = out.expected_return = out.excess_return = missing("needs price")
         return

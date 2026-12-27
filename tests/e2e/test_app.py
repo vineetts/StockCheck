@@ -70,6 +70,50 @@ def test_override_changes_the_result(app):
     assert metrics(app)["Phase"] == "5 of 5" and "**Buy.**" not in text(app)
 
 
+def button(at, label):
+    return next(b for b in [*at.button, *at.sidebar.button] if b.label == label)
+
+
+def finish(at):
+    for _ in range(100):
+        if "job" not in at.session_state:
+            break
+        time.sleep(0.05)
+        at.run()
+    assert not at.exception, at.exception
+
+
+def test_overrides_and_notes_survive_refresh_and_another_stock(app):
+    load(app, "MATR")
+    growth = lambda: next(n for n in app.sidebar.number_input if n.label == "Early growth (%)")
+    thesis = lambda: next(t for t in app.text_area if t.label == "Your thesis")
+    growth().set_value(12.0).run()
+    thesis().set_value("Steady").run()
+    button(app, "Refresh data").click().run()
+    finish(app)
+    assert growth().value == 12.0 and thesis().value == "Steady"
+    load(app, "LEVR")
+    assert growth().value is None and "rests on your overrides" not in text(app)
+    load(app, "MATR", "PEERA")
+    assert growth().value == 12.0 and thesis().value == "Steady"
+    assert "rests on your overrides: early growth" in text(app)
+
+
+def test_ticker_survives_a_market_change(app):
+    app.run()
+    app.sidebar.selectbox[0].set_value("AU")
+    app.sidebar.text_input[0].set_value("MINE")
+    button(app, "Analyse").click().run()
+    finish(app)
+    assert "MINE" in text(app) and len(app.tabs) == 9
+
+
+def test_network_errors_are_in_plain_words(app, provider):
+    provider.fail = {"info"}
+    load(app, "MATR")
+    assert "could not be reached" in text(app) and "ConnectionError" not in text(app)
+
+
 def test_unknown_ticker(app):
     load(app, "NOPE")
     assert "Check the ticker" in text(app) and not app.metric

@@ -1,2 +1,5 @@
+[client]
+toolbarMode = "minimal"     # no Deploy button: the app runs locally
+
 [browser]
 gatherUsageStats = false    # SPEC §1.3: no network calls beyond the data sources

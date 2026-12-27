@@ -1,6 +1,7 @@
 """Market registry and ticker resolution (SPEC §4.1, §5.2)."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -45,7 +46,7 @@ def market_of(symbol: str, cfg: dict | None = None) -> Market:
 def to_symbol(raw: str, market: Market, cfg: dict | None = None) -> str:
     """Local code or full Yahoo symbol to a Yahoo symbol. Full symbols pass through."""
     s = raw.strip().upper().replace(" ", "")
-    if not s:
+    if not re.fullmatch(r"[\^A-Z0-9][A-Z0-9.\-=&]{0,19}", s):       # M&M.NS is a real symbol
         return ""
     if market_of(s, cfg).suffix:
         return s

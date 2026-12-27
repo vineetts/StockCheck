@@ -15,6 +15,7 @@ here that is a number is in `app/defaults.toml` and can be changed in a `config.
 | 4 | The phase rules of §6.3 reach 73% on the real-company benchmark, below the 80% target. Change them? | Rules unchanged, so the benchmark test fails. See [the results](tests/benchmark/README.md) |
 | 5 | Should an old price stop a Buy? §11.2 puts freshness in the data gate, §10.6 allows cached data | If the price cannot be refreshed, a Buy becomes a Watch |
 | 6 | Miners' forward P/E: mid-cycle earnings (§6.5.4) or consensus (§6.4)? | Consensus when there is one, otherwise mid-cycle |
+| 28 | Yahoo works out operating income itself for some ASX companies and gets a loss where EBIT is a clear profit (Woolworths -128m against +1,853m; also Macquarie, Endeavour, Xero, Soul Patts). Use EBIT there? | Yahoo's figure is kept, with a warning, low phase confidence and no Buy |
 
 ## Deviations
 
@@ -46,3 +47,8 @@ here that is a number is in `app/defaults.toml` and can be changed in a `config.
 | 25 | "g" in the forward EPS and FCF fallbacks (§6.4) | Revenue growth, as §6.3 defines g |
 | 26 | Net debt with zero or negative EBITDA (§6.10.1) | Adds the same +5 as debt above 3x, because §6.7 fails that check |
 | 27 | Yahoo gives a row under two names with different years | The name that reaches the newest year is used. The two are never merged |
+| 29 | US company when the EDGAR check is not set up | Medium confidence at best |
+| 30 | Sensitivity grid (§6.10.3) | Cells with the discount rate less than 1 point above terminal growth are left out, of the table and the "fragile" flag, because the value heads to infinity |
+| 31 | No share count in Yahoo's company profile (Woolworths, Macquarie) | The newest count in the balance sheet is used and labelled as an estimate with its date. Blocked only when that is missing too |
+| 32 | Price with no stated currency | Blocks the result, because every per-share comparison depends on it |
+| 33 | Numbers in agent text written as words ("doubled", "twenty percent") | Rejected, because code cannot check them. Agents must write figures |

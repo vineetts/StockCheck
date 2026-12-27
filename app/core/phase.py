@@ -48,8 +48,11 @@ def classify(g: float | None, om: float | None, crr: float | None, om_trend: flo
              years: int, cfg: dict) -> tuple[int | None, str, str]:
     """(phase, confidence, reason) from revenue growth, operating margin and capital-return ratio."""
     p = cfg["phase"]
-    if years < p["min_years"] or g is None or om is None:
+    if years < p["min_years"]:
         return None, "none", "There is not enough history to place this company."
+    if g is None or om is None:
+        what = " and ".join(n for n, x in (("revenue growth", g), ("operating margin", om)) if x is None)
+        return None, "none", f"This company cannot be placed, because its {what} could not be measured."
     if g < p["decline_growth"]:
         phase, why = 5, "Revenue is shrinking."
     elif om < 0:

@@ -99,6 +99,13 @@ def analyse(c: Company, peers: list | None = None, overrides: Overrides | None =
     if short and dec.label == "Buy":
         dec = D.Decision("Watch", "There is not enough history for a Buy, whatever the scores say.")
 
+    conflict = m.op_income_conflict
+    if conflict:
+        gate.append(data_gate.GateItem("Operating income", "warn", conflict))
+        if ph.confidence == "normal":
+            ph.confidence = "low"
+        if dec.label == "Buy":
+            dec = D.Decision("Watch", "The source's profit figures contradict each other, so this cannot be a Buy until you check them.")
     if dec.label == "Buy" and any(x.name == PRICE_SOURCE and x.status == "stale" for x in c.sources):
         dec = D.Decision("Watch", "The price could not be refreshed, so this cannot be a Buy until it is.")
 
@@ -120,7 +127,7 @@ def _reasons(a: Analysis) -> list[str]:
     out = []
     if a.business.ok:
         ranked = sorted((x for x in a.areas.values() if x.final is not None), key=lambda x: x.final)
-        text = f"Business score {a.business.value:.1f} of 5, against {a.min_business:.1f} needed for a Buy"
+        text = f"Business score {a.business.value:.2f} of 5, against {a.min_business:.2f} needed for a Buy"
         if len(ranked) > 1:
             text += f". Strongest: {ranked[-1].area} ({ranked[-1].final:.1f}). Weakest: {ranked[0].area} ({ranked[0].final:.1f})"
         out.append(text + ".")
@@ -142,6 +149,16 @@ def _reasons(a: Analysis) -> list[str]:
 
 def _notes(a: Analysis, cfg: dict) -> list[str]:
     c, m, out = a.company, a.metrics, []
+    if c.quote_type and c.quote_type != "EQUITY":
+        return out                  # a fund or index: none of this applies
+    if m.op_income_conflict:
+        out.append(f"{m.op_income_conflict} The phase, margins and checks may be wrong. Compare with the annual report and "
+                   "set the phase yourself if needed.")
+    bad = [p.symbol for p in a.peers if p.error]
+    if bad:
+        out.append(f"No data for peer {', '.join(bad)}, so it is not counted. Check the ticker.")
+    if a.ratings.get("dcf") and not a.valuation.values["dcf"].ok and not m.is_bank:
+        out.append(f"The DCF is left out of fair value: {a.valuation.dcf_reason}. The other methods make up the difference.")
     if m.is_bank:
         out.append("Banks and insurers do not fit margin, cash-flow or debt checks, so this analysis has limited "
                    "applicability. Capital ratios are not available from the data source.")
@@ -155,7 +172,7 @@ def _notes(a: Analysis, cfg: dict) -> list[str]:
     if a.phase.confidence == "low":
         out.append("This company sits near a phase boundary. Confirm the phase, or set it yourself.")
     if a.phase.phase is None:
-        out.append("There are fewer than two years of usable history, so the analysis is limited and can never be a Buy.")
+        out.append(f"{a.phase.reason} The analysis is limited and can never be a Buy.")
     generic = [C.MULTIPLE_NAMES[k] for k, f in a.valuation.multiples.items() if f.source == "config default"]
     if generic and not a.custom_weights:
         strong = " Sales multiples vary hugely by industry, so fair value means little here without peers." if a.phase.phase in (1, 2) else ""

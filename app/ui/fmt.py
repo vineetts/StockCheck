@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from app.data.provenance import Figure
 
@@ -43,6 +44,15 @@ def score(x):
 def md(text: str) -> str:
     """Escape text from outside so Streamlit shows it literally."""
     return re.sub(r"([\\`*_{}\[\]#$~|<>:])", r"\\\1", str(text))
+
+
+def when(iso: str) -> str:
+    """2026-12-24T18:00:01Z as 24 Dec 2026, 18:00 UTC."""
+    try:
+        t = datetime.fromisoformat(iso)
+        return f"{t.day} {t:%b %Y, %H:%M} UTC"
+    except ValueError:
+        return iso
 
 
 def status(s: str) -> str:

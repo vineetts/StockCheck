@@ -74,13 +74,16 @@ def expected_return(x: DcfInputs, price: float, hi=1.0) -> tuple[float, str]:
     return _bisect(lambda r: x.value(discount=r) - price, lo, hi), ""
 
 
-def sensitivity(x: DcfInputs, d_steps, g_steps) -> list[list[tuple[float, float, float | None]]]:
-    """Rows of (discount rate, terminal growth, value per share or None)."""
+def sensitivity(x: DcfInputs, d_steps, g_steps, min_spread=0.01) -> list[list[tuple[float, float, float | None]]]:
+    """Rows of (discount rate, terminal growth, value per share or None).
+
+    A discount rate barely above terminal growth gives a meaningless, near-infinite value.
+    """
     rows = []
     for dd in d_steps:
         row = []
         for dg in g_steps:
             r, tg = x.discount + dd, x.terminal_growth + dg
-            row.append((r, tg, x.value(discount=r, terminal_growth=tg) if r > tg else None))
+            row.append((r, tg, x.value(discount=r, terminal_growth=tg) if r - tg >= min_spread - 1e-9 else None))
         rows.append(row)
     return rows

@@ -2,11 +2,29 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
 from app.store.db import Database
+
+log = logging.getLogger(__name__)
+
+
+def plain_error(exc: Exception) -> str:
+    """An error in words for the page. The full error goes to the log."""
+    log.warning("Fetch failed: %s: %s", type(exc).__name__, exc)
+    names = " ".join(t.__name__ for t in type(exc).__mro__)
+    if any(w in names for w in ("Connect", "Timeout", "DNS", "Proxy", "Transport", "RequestException", "RequestsError")):
+        return "could not be reached, check your internet connection and try again"
+    if "RateLimit" in names or "429" in str(exc):
+        return "is limiting requests, wait a few minutes and try again"
+    if "403" in str(exc):
+        return "refused the request"
+    if "JSON" in names or "json" in str(exc):
+        return "sent an answer that could not be read"
+    return str(exc).splitlines()[0][:160].rstrip(".") if str(exc) else type(exc).__name__
 
 
 @dataclass(frozen=True)
@@ -43,7 +61,7 @@ class Cache:
             payload = load()
         except Exception as exc:
             if hit:
-                return Cached(hit[0], hit[1], "stale", f"{type(exc).__name__}: {exc}")
+                return Cached(hit[0], hit[1], "stale", plain_error(exc))
             raise
         ttl = ttl_s(payload) if callable(ttl_s) else ttl_s
         return Cached(payload, self.put(key, payload, ttl), "fetched")

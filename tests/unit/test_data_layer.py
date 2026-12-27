@@ -28,7 +28,7 @@ def test_a_market_needs_only_a_registry_entry(cfg):
 
 @pytest.mark.parametrize("raw, market, want", [
     ("brk.b", "US", "BRK-B"), (" bhp ", "AU", "BHP.AX"), ("BHP.AX", "US", "BHP.AX"), ("7203", "JP", "7203.T"),
-    ("NOVO-B", "DK", "NOVO-B.CO"), ("", "US", "")])
+    ("NOVO-B", "DK", "NOVO-B.CO"), ("", "US", ""), ("M&M", "IN_NSE", "M&M.NS"), ("AAPL?x=1", "US", ""), ("<b>", "US", "")])
 def test_to_symbol(raw, market, want):
     assert to_symbol(raw, markets()[market]) == want
 
@@ -62,7 +62,7 @@ def test_cache_expiry_force_and_stale_fallback(cache, clock):
         raise ConnectionError("down")
     clock.now += 101
     got = cache.fetch("k", 100, down)
-    assert (got.payload, got.status) == (3, "stale") and "down" in got.error
+    assert (got.payload, got.status) == (3, "stale") and "could not be reached" in got.error
     with pytest.raises(ConnectionError):
         cache.fetch("other", 100, down)
 
@@ -72,7 +72,7 @@ def test_second_run_uses_the_cache(service, provider):
     service.company("MATR")
     n = len(provider.calls)
     c = service.company("MATR")
-    assert len(provider.calls) == n and {s.status for s in c.sources} == {"cached", "skipped"}
+    assert len(provider.calls) == n and {s.status for s in c.sources} == {"cached", "not set up"}
 
 
 def test_new_fiscal_year_refreshes_statements(service, provider, clock):
@@ -172,6 +172,29 @@ def test_peer_multiples_show_their_inputs(service):
     pe = dict(peer.multiples["pe"].inputs)
     assert pe["market cap"].value == 2000e6 and pe["trailing net income"].field == "netIncomeToCommon"
     assert dict(pe["market cap"].inputs)["price"].value == 20
+
+
+def test_share_count_falls_back_to_the_balance_sheet(run, provider):
+    for k in ("MATR", "PEERA"):
+        del provider.companies[k]["info"]["impliedSharesOutstanding"]
+    a = run("MATR", ["PEERA"])
+    f = a.company.fact("shares")
+    assert f.value == 100e6 and "2025-12-31" in f.estimate and a.decision.label == "Buy"
+    assert a.peers[0].multiples["pe"].value == pytest.approx(20)
+
+
+def test_unknown_price_currency_blocks(run, provider):
+    info = provider.companies["PENC.L"]["info"]
+    del info["currency"], info["financialCurrency"]
+    a = run("PENC.L")
+    assert a.decision.label == "Blocked" and "currency" in a.decision.detail[0]
+
+
+def test_peer_equity_is_converted(service, provider):
+    provider.companies["MINE.AX"]["info"]["netIncomeToCommon"] = 170e6
+    peer, = service.peers(["MINE.AX"])
+    assert peer.multiples["pb"].value == pytest.approx(1200 / (1500 * 1.5))
+    assert peer.multiples["pe"].value == pytest.approx(1200 / (170 * 1.5))
 
 
 def test_funds_are_blocked(run, provider):

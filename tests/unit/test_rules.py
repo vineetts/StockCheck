@@ -83,3 +83,49 @@ def test_forward_fallbacks_use_revenue_growth(run):
     g = (1500 / 870) ** (1 / 3) - 1
     assert a.valuation.values["fwd_pe"].value == A(2.25 * (1 + g) * 15)
     assert a.valuation.values["fwd_pfcf"].value == A(2.60 * (1 + g) * 15)
+
+
+@pytest.fixture
+def derived_loss(provider):
+    """As at Woolworths: Yahoo's own operating income is negative beside a healthy EBIT."""
+    setrow(provider, "MATR", "income", "Operating Income", [-10, 208, 200, 195])
+    setrow(provider, "MATR", "income", "EBIT", [210, 203, 197, 190])
+
+
+def test_conflicting_profit_figures_are_flagged_and_stop_a_buy(run, derived_loss):
+    a = run("MATR", ov=Overrides(phase=4, min_business=0))
+    assert a.call == "Undervalued" and a.decision.label == "Watch" and "contradict" in a.decision.reason
+    assert a.confidence == "Medium" and any("contradict" not in n and "negative while" in n for n in a.notes)
+    assert run("MATR").phase.confidence == "low"
+
+
+def test_a_reported_operating_loss_is_not_a_conflict(run, provider, derived_loss):
+    setrow(provider, "MATR", "income", "Total Operating Income As Reported", [-10, 208, 200, 195])
+    assert not run("MATR").metrics.op_income_conflict
+
+
+def test_dropped_dcf_is_explained(run):
+    a = run("MATR", ov=Overrides(wacc=0.02))
+    assert any("DCF is left out" in n and "higher than terminal growth" in n for n in a.notes)
+
+
+def test_grid_leaves_out_near_infinite_cells(run):
+    a = run("MATR", ov=Overrides(wacc=0.055, terminal_growth=0.025))
+    cells = [(r - g, v) for row in a.valuation.grid for r, g, v in row]
+    assert all((v is None) == (spread < 0.01 - 1e-9) for spread, v in cells) and any(v is None for _, v in cells)
+
+
+def test_missing_newest_revenue_is_not_called_short_history(run, provider):
+    del provider.companies["MATR"]["statements"]["income"]["Operating Income"]
+    a = run("MATR")
+    assert a.phase.phase is None and "operating margin could not be measured" in a.phase.reason
+    assert not any("fewer than two years" in n for n in a.notes)
+
+
+def test_us_company_without_edgar_is_not_high_confidence(run):
+    assert run("MATR").confidence == "Medium" and run("PENC.L").confidence == "High"
+
+
+def test_active_overrides_are_named():
+    assert Overrides().active() == []
+    assert Overrides(growth=0.0, mos=0.2, fair_multiples={"pe": 10}).active() == ["fair multiples", "margin of safety", "early growth"]

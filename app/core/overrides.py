@@ -1,7 +1,7 @@
 """Everything the user can override (SPEC §1.3, §6). Held in the UI session until Phase 2 adds Save."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 
 
 @dataclass
@@ -31,3 +31,12 @@ class Overrides:
     tam: dict | None = None                                 # tam, share, margin, pe, years
     replacement_value: float | None = None
     sum_of_parts_value: float | None = None
+
+    def active(self) -> list[str]:
+        """Plain names of everything the user has changed."""
+        names = {"mos": "margin of safety", "rf": "risk-free rate", "erp": "equity risk premium", "kd": "cost of debt",
+                 "wacc": "discount rate", "growth": "early growth", "years": "forecast years", "fade": "growth fade",
+                 "fcf_base": "starting free cash flow", "tax": "tax rate", "min_business": "business score needed for a Buy",
+                 "tam": "total addressable market", "replacement_value": "replacement cost"}
+        return [names.get(f.name, f.name.replace("_value", "").replace("_", " ")) for f in fields(self)
+                if getattr(self, f.name) not in (None, "auto", {})]

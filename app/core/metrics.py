@@ -24,6 +24,7 @@ class Metrics:
     is_commodity: bool = False
     is_software: bool = False
     missing_inputs: list[str] = field(default_factory=list)
+    op_income_conflict: str = ""                    # set when the source contradicts itself on operating profit
 
     def __getitem__(self, key: str) -> Figure:
         return self.values[key]
@@ -236,7 +237,18 @@ def compute(c: Company, cfg: dict, maintenance_capex: float | None = None) -> Me
                    series={**S, **margins, "roic": roic, "owner_earnings": owner, "ffo": ffo, "dps": dps},
                    is_bank=bank, is_reit=reit, is_commodity=is_commodity(c.sector, c.industry, cfg),
                    is_software=is_software(c.industry, cfg),
-                   missing_inputs=[k for k, f in key_inputs.items() if not f.ok])
+                   missing_inputs=[k for k, f in key_inputs.items() if not f.ok],
+                   op_income_conflict=_conflict(op, at("ebit"), at("op_income_reported")))
+
+
+def _conflict(op: Figure, ebit: Figure, reported: Figure) -> str:
+    """Yahoo derives operating income when a company does not report it, and for some ASX companies
+    counts costs twice. A loss there next to a positive EBIT is a warning sign. With a reported
+    figure the gap is real, usually interest income."""
+    if op.ok and ebit.ok and not reported.ok and op.value < 0 < ebit.value:
+        return (f"Yahoo's operating income ({op.value / 1e6:,.0f}m) is negative while its profit before interest and tax "
+                f"({ebit.value / 1e6:,.0f}m) is positive.")
+    return ""
 
 
 def _abs(f: Figure) -> Figure:

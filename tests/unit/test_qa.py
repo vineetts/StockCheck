@@ -10,10 +10,11 @@ from app.qa.citations import Source, verify
 PAGES = ("Chair\u2019s letter. Revenue grew 8% to $1,080 million,\nand we returned cash to share\u00adholders.",
          "Our largest customer accounts for 22% of revenue. We face \u201cintense\u201d compe-\ntition in every market.")
 SOURCES = {"ar": Source("ar", "Annual report", PAGES)}
-FACTS = [Fact("revenue", 1080e6), Fact("gross margin", 0.5, "percent"),
+FACTS = [Fact("revenue", 1080e6, currency="USD"), Fact("gross margin", 0.5, "percent"),
          Fact("revenue growth", 0.08, "percent", ("revenue rose", "revenue grew", "revenue fell", "growth"), change=True),
          Fact("net debt / EBITDA", 0.38, "multiple", ("net debt",)),
-         Fact("operating margin change", -0.031, "percent", ("operating margin",), change=True)]
+         Fact("operating margin change", -0.031, "percent", ("operating margin moved", "operating margin rose", "operating margin fell"), change=True),
+         Fact("net income", -50e6, currency="USD"), Fact("operating margin", -0.08, "percent")]
 SCHEMA = {"type": "object", "required": ["scores", "claims"], "properties": {
     "scores": {"type": "object"}, "claims": {"type": "array", "items": {
         "type": "object", "required": ["text", "citations"], "properties": {"text": {"type": "string"}, "citations": {"type": "array"}}}}}}
@@ -112,6 +113,19 @@ SEEDED = {
                                   **{"8%": "revenue growth", "50%": "gross margin"}), "number"),
     "wrong direction": (claim("Revenue fell 8%.", **{"8%": "revenue growth"}), "number"),
     "fall called a rise": (claim("Operating margin rose 3.1 pts.", **{"3.1 pts": "operating margin change"}), "number"),
+    "true number elsewhere, not listed": (claim("Gross margin is 8%."), "number"),
+    "repeated number, second one wrong": (claim("Revenue grew 8%. Gross margin is 8%.", **{"8%": "revenue growth"}), "number"),
+    "loss given as a profit": (claim("Net income was $50 million.", **{"$50 million": "net income"}), "number"),
+    "negative margin given as positive": (claim("Operating margin is 8%.", **{"8%": "operating margin"}), "number"),
+    "wrong currency symbol": (claim("Revenue was €1,080 million.", **{"€1,080 million": "revenue"}), "number"),
+    "wrong currency code": (claim("Revenue was AUD 1,080 million.", **{"1,080 million": "revenue"}), "number"),
+    "attached currency code": (claim("Revenue was EUR9,000 million."), "number"),
+    "numbers in words": (claim("Revenue grew twenty percent."), "number"),
+    "denied number": (claim("Revenue growth is not 8%.", **{"8%": "revenue growth"}), "number"),
+    "doubled": (claim("Revenue doubled."), "number"),
+    "wrong number in a news title": (bad(["items", 0, "title"], "Profit up 700%"), "number"),
+    "invented source title": (bad(["items", 0, "source_title"], "Profit up 700%"), "source title"),
+    "fact named only in an earlier sentence": (claim("Revenue growth was strong. Costs were 8%.", **{"8%": "revenue growth"}), "number"),
     "wrong number in the summary": (bad(["summary"], "Revenue rose 95% to $9bn."), "number"),
     "news with an invented citation": (bad(["items", 0, "citation", "passage"], "The company was fined heavily"), "citation text"),
     "news without a citation": (bad(["items", 0, "citation"], None), "citation present"),
@@ -134,10 +148,21 @@ def test_seeded_errors_are_caught(cfg, name):
     ("Operating margin fell 3 pts.", "3 pts", "operating margin change"), ("Net debt is 0.38x EBITDA.", "0.38x", "net debt / EBITDA"),
     ("Growth was 8 per cent in 2025.", "8 per cent", "revenue growth"),
     ("Costs fell and revenue grew 8%.", "8%", "revenue growth"),
+    ("Revenue growth slowed, and growth fell to 8%.", "8%", "revenue growth"),
+    ("Costs were flat and it was good that revenue grew 8% despite lower prices.", "8%", "revenue growth"),
+    ("Net income was a loss of US$50 million.", "US$50 million", "net income"),
+    ("Net income was -$50 million.", "-$50 million", "net income"), ("Operating margin was negative 8%.", "8%", "operating margin"),
     ("Operating margin change was -3.1%.", "-3.1%", "operating margin change")])
 def test_no_false_alarms(cfg, text, written, fact):
     r = gate(claim(text, **{written: fact}), cfg)
     assert r.passed, r.issues
+
+
+def test_it_refers_back_within_the_sentence(cfg):
+    listed = {"$1.08bn": "revenue", "8%": "revenue growth"}
+    assert gate(claim("Revenue was $1.08bn and it rose 8%.", **listed), cfg).passed
+    assert not gate(claim("Revenue was $1.08bn and it fell 8%.", **listed), cfg).passed
+    assert not gate(claim("Revenue per store was $1.08bn and it rose 8%.", **listed), cfg).passed
 
 
 def test_number_from_the_cited_passage_is_a_warning(cfg):

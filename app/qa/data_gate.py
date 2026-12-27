@@ -22,6 +22,7 @@ def run(c: Company, cfg: dict, today: date) -> list[GateItem]:
 
     price, shares = c.fact("price"), c.fact("shares")
     critical("Price", price.ok and price.value > 0, "available", price.reason or "the price is zero")
+    critical("Price currency", bool(c.currency), c.currency, "the source did not say which currency the price is in")
     critical("Shares outstanding", shares.ok, "available", shares.reason)
     years = len(c.series.get("revenue") or {})
     no_fx = "fx" in c.facts and not c.facts["fx"].ok
@@ -36,7 +37,7 @@ def run(c: Company, cfg: dict, today: date) -> list[GateItem]:
             out.append(GateItem(f"Freshness: {s.name}", "warn", f"could not be refreshed, using data from {s.fetched_at} ({s.detail})"))
         elif s.status == "failed":
             out.append(GateItem(f"Source: {s.name}", "warn", s.detail))
-        elif s.status == "assumed":
+        elif s.status in ("assumed", "not set up"):
             out.append(GateItem(s.name, "warn", s.detail))
         elif s.status == "skipped":
             out.append(GateItem(f"Source: {s.name}", "not run", s.detail))

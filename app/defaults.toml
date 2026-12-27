@@ -47,6 +47,7 @@ default_tax = 0.25
 max_tax = 0.40
 graham_constant = 22.5
 terminal_share_warning = 0.75
+min_grid_spread = 0.01                  # [interpretation] grid cells closer than this to dividing by zero are left out
 reverse_low = -0.50
 reverse_high = 1.00
 er_high = 1.00

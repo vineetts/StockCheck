@@ -9,8 +9,8 @@ from typing import Callable
 
 from app.config import config
 from app.core.sector import is_bank_or_insurer
-from app.data.cache import Cache, Cached
-from app.data.company import PRICE_SOURCE, Company, SourceStatus, build_company, build_series, fin_currency_of
+from app.data.cache import Cache, Cached, plain_error
+from app.data.company import PRICE_SOURCE, Company, SourceStatus, balance_sheet_shares, build_company, build_series, fin_currency_of
 from app.data.edgar import EdgarClient
 from app.data.provenance import Figure, calc, missing, number
 from app.data.reconcile import reconcile
@@ -94,7 +94,12 @@ class DataService:
             return got
 
         progress("Fetching price and profile")
-        info_c = record(PRICE_SOURCE, self._info(symbol, force))
+        try:
+            info_c = record(PRICE_SOURCE, self._info(symbol, force))
+        except NotFound:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"{self.provider.name}: {plain_error(exc)}.") from exc
         info = info_c.payload
         ccy, fin = fin_currency_of(info)
 
@@ -112,7 +117,7 @@ class DataService:
                 if self.edgar:
                     jobs["SEC EDGAR"] = pool.submit(self._edgar, symbol)
                 else:
-                    sources.append(SourceStatus("SEC EDGAR", "skipped", detail="SEC_USER_AGENT is not set in .env"))
+                    sources.append(SourceStatus("SEC EDGAR", "not set up", detail="US figures were not cross-checked, because SEC_USER_AGENT is not set in .env"))
             got: dict[str, Cached | None] = {}
             for name, job in jobs.items():
                 try:
@@ -123,7 +128,7 @@ class DataService:
                         sources.append(SourceStatus(name, "skipped", detail="not an SEC filer"))
                 except Exception as exc:            # one source failing must not stop the rest
                     got[name] = None
-                    sources.append(SourceStatus(name, "failed", detail=f"{type(exc).__name__}: {exc}"))
+                    sources.append(SourceStatus(name, "failed", detail=plain_error(exc)))
 
         progress("Normalising and reconciling")
         stm, fwd = got["Statements"], got["Analyst estimates"]
@@ -164,7 +169,7 @@ class DataService:
         except NotFound:
             return Peer(symbol, symbol, {}, missing("not found"), "not found")
         except Exception as exc:
-            return Peer(symbol, symbol, {}, missing("fetch failed"), f"{type(exc).__name__}: {exc}")
+            return Peer(symbol, symbol, {}, missing("fetch failed"), plain_error(exc))
 
 
 def _split(info: dict) -> tuple[str, float] | None:
@@ -209,6 +214,8 @@ def peer_from_info(symbol: str, info: dict, statements: dict, rate: float, provi
 
     price = raw("currentPrice", "regularMarketPrice", scale=1 / div, fx=f"divided by {div}" if div != 1 else "")
     shares = raw("impliedSharesOutstanding", "sharesOutstanding")
+    if not shares.ok:
+        shares = balance_sheet_shares(statements, provider.name, fetched_at, provider.url(symbol, "balance-sheet"))
     cap = product(price, shares, "price x shares outstanding", ("price", "shares outstanding"))
     gm = raw("grossMargins")
     revenue, debt, cash = money("totalRevenue"), money("totalDebt"), money("totalCash")

@@ -17,7 +17,7 @@ from app.data.company import Company
 from app.data.registry import market_of, markets, to_symbol
 from app.data.service import Peer
 from app.ui import runtime
-from app.ui.fmt import big, md, money, pct, pts, score, signed_pct, status, tree
+from app.ui.fmt import big, md, money, pct, pts, score, signed_pct, status, tree, when
 
 DISCLAIMER = "Decision aid, not financial or tax advice."
 CREDIT = ("The lifecycle phases, the order of steps and the phase-to-method matrix are adapted from Brian Feroldi's "
@@ -29,6 +29,10 @@ BLUE, ORANGE, AQUA = "#3987e5", "#d95926", "#199e70"
 def page():
     st.title("Analyse a stock")
     st.caption(f"{DISCLAIMER} {CREDIT}")
+    # Streamlit forgets a widget that is not on screen. Touching the per-stock values keeps
+    # overrides and notes through a refresh, a change of peers, or a visit to another stock.
+    for key in [k for k in st.session_state if isinstance(k, str) and "|" in k]:
+        st.session_state[key] = st.session_state[key]
     _stock_picker()
     job_id = st.session_state.get("job")
     if job_id:
@@ -46,7 +50,7 @@ def page():
     a = analyse(company, peers, ov)
     _header(a)
     tabs = st.tabs(["Business", "Phase", "Moat", "Management", "Growth & profits", "Risks", "Valuation", "Context",
-                    "QA & sources"])
+                    "QA & sources"], key="tabs")
     for tab, draw in zip(tabs, (_business, _phase, _moat, _management, _growth, _risks, _valuation, _context, _qa)):
         with tab:
             draw(a)
@@ -63,9 +67,9 @@ def _stock_picker():
         st.header("Stock")
         with st.form("stock", border=False):
             key = st.selectbox("Market", list(ms), format_func=lambda k: ms[k].name)
-            raw = st.text_input("Ticker", placeholder=f"e.g. {ms[key].example}",
+            raw = st.text_input("Ticker", key="ticker", placeholder=f"e.g. {ms[key].example}",
                                 help="A local code such as BHP, or a full Yahoo symbol such as BHP.AX.")
-            peers_raw = st.text_input("Peer tickers, separated by commas",
+            peers_raw = st.text_input("Peer tickers, separated by commas", key="peers",
                                       help="Used for fair multiples and the margin comparison. Same market, or full Yahoo symbols.")
             go = st.form_submit_button("Analyse", type="primary", width="stretch")
         if go:
@@ -74,7 +78,7 @@ def _stock_picker():
             if symbol:
                 _start(symbol, peers)
                 st.rerun()
-            st.warning("Enter a ticker.")
+            st.warning("Enter a ticker, such as " + ms[key].example + ".")
         with st.expander("Find a ticker by name"):
             name = st.text_input("Company name")
             if st.button("Search") and name.strip():
@@ -127,7 +131,7 @@ def _wait(job_id: str):
 # ---------------------------------------------------------------- overrides
 def _overrides(c: Company, peers: list) -> Overrides:
     """Sidebar controls. Each starts at the automatic value and only counts once changed."""
-    k = f"{c.symbol}|{','.join(p.symbol for p in peers)}|"
+    k = f"{c.symbol}|"
     base = analyse(c, peers)
     ov = Overrides()
     market = market_of(c.symbol)
@@ -184,6 +188,8 @@ def _overrides(c: Company, peers: list) -> Overrides:
             if st.toggle("Use my own area weights", key=k + "aw"):
                 ov.area_weights = {a: st.slider(f"{a} weight", 0, 100, round(base.default_area_weights[a] * 100),
                                                 key=f"{k}{base.phase.phase}a_{a}") for a in AREAS}
+                if not sum(ov.area_weights.values()):
+                    st.warning("All weights are zero, so the defaults are used.")
             for area in AREAS:
                 got = st.number_input(f"{area} score", 0.0, 5.0, value=None, step=0.5, key=k + "s_" + area,
                                       placeholder=f"suggested {score(base.areas[area].suggested)}")
@@ -214,11 +220,16 @@ def _header(a: Analysis):
     left.subheader(f"{md(c.name)} ({md(c.symbol)})")
     right.button("Refresh data", width="stretch", on_click=_start, args=(c.symbol, st.session_state.get("peer_list", []), True))
     price = c.fact("price")
-    left.caption(md(", ".join(x for x in (c.sector, c.industry, f"price as of {price.as_of}" if price.as_of else "",
+    left.caption(md(", ".join(x for x in (c.sector, c.industry, f"price as of {when(price.as_of)}" if price.as_of else "",
                                          f"reports in {c.fin_currency}, shown in {c.currency}" if c.fin_currency != c.currency else "") if x)))
     stale = [s.name for s in c.sources if s.status == "stale"]
+    # Always-present containers, so a message appearing does not reset the open tab below.
+    alerts = st.container()
+    changed = a.overrides.active()
+    if changed:
+        alerts.warning(f"This result rests on your overrides: {', '.join(changed)}.")
     if stale:
-        st.warning(f"Some data could not be refreshed and is out of date: {', '.join(stale)}. Do not treat this decision as current.")
+        alerts.warning(f"Some data could not be refreshed and is out of date: {', '.join(stale)}. Do not treat this decision as current.")
 
     d = a.decision
     box = {"Buy": st.success, "Watch": st.info, "Pass": st.error, "Blocked": st.error}[d.label]
@@ -238,12 +249,13 @@ def _header(a: Analysis):
     row[0].metric("Price", money(price.value, c.currency))
     row[1].metric("Fair value", money(a.fair.value, c.currency), "fragile" if a.fragile else None, delta_color="off", delta_arrow="off")
     row[2].metric("Gap to fair value", signed_pct(a.gap.value), f"needs {pct(a.mos.required, 0)}", delta_color="off", delta_arrow="off")
-    row[3].metric("QA confidence", a.confidence)
+    row[3].metric("Data confidence", a.confidence, "with your overrides" if changed else None, delta_color="off", delta_arrow="off")
     _figures("How the headline figures were calculated",
              [("Business score", a.business, None), ("Fair value", a.fair, None), ("Gap", a.gap, pct),
               ("Expected return", er, pct), ("Price", price, None)])
+    notes = st.container()
     if a.notes:
-        with st.expander(f"{len(a.notes)} things to know about this analysis", expanded=True):
+        with notes.expander("What to know about this analysis", expanded=True):
             for n in a.notes:
                 st.markdown(f"- {md(n)}")
 
@@ -397,7 +409,7 @@ def _valuation(a: Analysis):
              "Weight": pct(a.weights[k], 0) if a.weights[k] else "", "Why not": "" if f.ok else f.reason}
             for k, f in v.values.items()]
     rows.sort(key=lambda r: (r["Weight"] == "", r["Value per share"] == "not available"))
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", height=35 * (len(rows) + 1) + 3)
     st.caption("Ratings run from 0 (not useful in this phase) to 3 (best fit)." + (" You set these weights." if a.custom_weights else ""))
     _method_chart(a)
     _figures("How each method was calculated", [(NAMES[k], f, None) for k, f in v.values.items() if f.ok])
