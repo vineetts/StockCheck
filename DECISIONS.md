@@ -3,7 +3,7 @@
 Deviations from `SPEC.md`, and readings of it where it leaves something open. Everything
 here that is a number is in `app/defaults.toml` and can be changed in a `config.toml`.
 
-**Status: none of these has been confirmed by V yet.** They are what Phase 1 does today.
+**Status: V has confirmed entry 4 only.** The rest are what Phase 1 does today, not yet confirmed.
 
 ## Needs a decision
 
@@ -12,7 +12,6 @@ here that is a number is in `app/defaults.toml` and can be changed in a `config.
 | 1 | §5.4 says EDGAR wins a mismatch. §11.6 says a failed reconciliation blocks. Which applies? | EDGAR replaces the Yahoo figure and lowers confidence. Only a share count more than 20% apart blocks |
 | 2 | Can a bank or insurer be a Buy when no moat or balance-sheet check can be run (§6.5.4)? | Yes, as the decision table is written, with a "limited applicability" note and Medium confidence |
 | 3 | Which weights do the replacement methods for banks and REITs get (§6.5.4)? | They inherit the rating of what they replace. Banks: ROE-based value takes the DCF's rating and P/B takes trailing P/FCF's. REITs: P/B takes the DCF's |
-| 4 | The phase rules of §6.3 reach 73% on the real-company benchmark, below the 80% target. Change them? | Rules unchanged, so the benchmark test fails. See [the results](tests/benchmark/README.md) |
 | 5 | Should an old price stop a Buy? §11.2 puts freshness in the data gate, §10.6 allows cached data | If the price cannot be refreshed, a Buy becomes a Watch |
 | 6 | Miners' forward P/E: mid-cycle earnings (§6.5.4) or consensus (§6.4)? | Consensus when there is one, otherwise mid-cycle |
 | 28 | Yahoo works out operating income itself for some ASX companies and gets a loss where EBIT is a clear profit (Woolworths -128m against +1,853m; also Macquarie, Endeavour, Xero, Soul Patts). Use EBIT there, except for financial companies, companies with no industry given, and wherever EBIT is above 50% of revenue? That leaves out Macquarie (296% of revenue) and Soul Patts (99%) | Yahoo's figure is kept, with a warning, low phase confidence and no Buy |
@@ -21,6 +20,7 @@ here that is a number is in `app/defaults.toml` and can be changed in a `config.
 
 | # | Spec | Phase 1 | Why |
 |---|---|---|---|
+| 4 | §6.3: phase rules | Growth of 10% or more is phase 3 even when 40% or more of cash is paid out. An operating margin below -40% is phase 1 even when revenue is shrinking. **Confirmed by V on 2026-12-28** | The spec's rules matched 73% of [real benchmark companies](tests/benchmark/README.md), below the 80% target. These match 84% |
 | 7 | §5.4: EDGAR wins | A debt gap above 25% keeps the Yahoo figure, with a warning | EDGAR debt is added up from several tags, so a large gap usually means different definitions |
 | 8 | §18: reuse the prototype's logic | Share count uses Yahoo's implied shares (all classes) before `sharesOutstanding` | The latter covers only the quoted class, which overstates EPS for companies with two classes |
 | 9 | §18: reuse the prototype's logic | "Latest" values must all come from the same year | The prototype could pair an old dividend with this year's cash flow |

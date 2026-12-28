@@ -1,4 +1,4 @@
-"""Lifecycle phase detection (SPEC §6.3).
+"""Lifecycle phase detection (SPEC §6.3, with the two changes in DECISIONS.md, entry 4).
 
 The five-phase framework is adapted from Brian Feroldi's Stock Simplifier
 (stocksimplifier.com). The thresholds and rules are this tool's own.
@@ -53,17 +53,22 @@ def classify(g: float | None, om: float | None, crr: float | None, om_trend: flo
     if g is None or om is None:
         what = " and ".join(n for n, x in (("revenue growth", g), ("operating margin", om)) if x is None)
         return None, "none", f"This company cannot be placed, because its {what} could not be measured."
-    if g < p["decline_growth"]:
+    deep_loss = om < p["hyper_margin_floor"]
+    if g < p["decline_growth"] and not deep_loss:
         phase, why = 5, "Revenue is shrinking."
     elif om < 0:
-        if g >= p["hyper_growth"] and om >= p["hyper_margin_floor"]:
+        if g >= p["hyper_growth"] and not deep_loss:
             phase, why = 2, "Revenue is growing fast while the company is still loss-making."
+        elif g < p["decline_growth"]:
+            phase, why = 1, "Revenue is shrinking, but the losses are so large next to sales that the business is not established yet."
         else:
             phase, why = 1, "The company is loss-making without the growth or scale of a hyper-growth business."
+    elif g >= p["leverage_growth"]:
+        phase, why = 3, "It is profitable and still growing fast."
     elif crr is not None and crr >= p["capital_return"]:
         phase, why = 4, "It is profitable and hands a large share of its cash back to shareholders."
-    elif g >= p["leverage_growth"] or (om_trend is not None and om_trend > p["leverage_margin_trend"]):
-        phase, why = 3, "It is profitable, still growing or widening margins, and reinvesting most of its cash."
+    elif om_trend is not None and om_trend > p["leverage_margin_trend"]:
+        phase, why = 3, "It is profitable, widening its margins, and reinvesting most of its cash."
     else:
         phase, why = 4, "It is profitable with mature growth, even though it returns little cash."
     near = (abs(g - p["hyper_growth"]) < p["near_growth"] or abs(om) < p["near_margin"]

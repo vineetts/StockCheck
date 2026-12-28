@@ -5,13 +5,16 @@ from app.core.phase import classify
 
 
 @pytest.mark.parametrize("g, om, crr, trend, phase", [
-    (-0.021, 0.20, 0.90, 0.0, 5),       # decline is checked first
+    (-0.021, 0.20, 0.90, 0.0, 5),       # decline comes before returning capital
+    (-0.021, -0.40, 0.0, 0.0, 5),
+    (-0.021, -0.41, 0.0, 0.0, 1),       # unless losses are too deep for an established business
     (-0.02, 0.20, 0.90, 0.0, 4),
     (0.10, -0.05, 0.0, 0.0, 2),
     (0.50, -0.40, 0.0, 0.0, 2),
     (0.50, -0.41, 0.0, 0.0, 1),         # losses too deep
     (0.099, -0.05, 0.0, 0.0, 1),        # growth too slow
-    (0.30, 0.20, 0.40, 0.05, 4),        # returning capital beats growth
+    (0.10, 0.20, 0.90, 0.0, 3),         # fast growth beats returning capital
+    (0.099, 0.20, 0.40, 0.05, 4),       # which beats widening margins
     (0.10, 0.20, 0.39, 0.0, 3),
     (0.04, 0.20, 0.10, 0.011, 3),       # widening margins
     (0.04, 0.20, 0.10, 0.01, 4),
