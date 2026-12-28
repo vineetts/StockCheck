@@ -9,7 +9,7 @@ from app.data.provenance import number
 from app.data.registry import market_of, markets, quote_ttl, to_symbol
 from app.data.service import DataService, _split
 from app.data.yahoo import NotFound, YahooProvider
-from app.ui.fmt import growth_label
+from app.ui.fmt import growth_label, money
 
 
 # ---------------------------------------------------------------- config and registry
@@ -294,3 +294,9 @@ def test_only_the_adapter_imports_yfinance():
     from app.config import ROOT
     users = [f.name for f in (ROOT / "app").rglob("*.py") if "import yfinance" in f.read_text()]
     assert users == [yahoo.__file__.rsplit("/", 1)[-1]]
+
+
+@pytest.mark.parametrize("value, text", [
+    (0.0042, "0.0042 AUD"), (-0.1, "-0.1000 AUD"), (0, "0.00 AUD"), (1, "1.00 AUD"), (1234.5, "1,234.50 AUD"), (None, "not available")])
+def test_small_per_share_values_keep_their_digits(value, text):
+    assert money(value, "AUD") == text

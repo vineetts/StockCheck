@@ -25,8 +25,11 @@ def pts(x):
     return NA if x is None else f"{x * 100:+.1f} pts"
 
 
-def money(x, ccy="", d=2):
-    return NA if x is None else f"{x:,.{d}f} {ccy}".strip()
+def money(x, ccy=""):
+    """A per-share amount. Below 1, two decimals would hide most of the number."""
+    if x is None:
+        return NA
+    return f"{x:,.{4 if 0 < abs(x) < 1 else 2}f} {ccy}".strip()
 
 
 def big(x, ccy=""):

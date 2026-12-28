@@ -460,7 +460,7 @@ def _method_chart(a: Analysis):
     price = a.company.fact("price").value
     if df.empty or price is None:
         return
-    fmt = ",.2f"
+    fmt = ",.4f" if 0 < price < 1 else ",.2f"
     bars = alt.Chart(df).mark_bar(cornerRadiusEnd=4, size=16).encode(
         y=alt.Y("Method:N", title=None, sort="-x"),
         x=alt.X("Value:Q", title=f"Value per share, {a.company.currency}. The line marks today's price."),
