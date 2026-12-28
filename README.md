@@ -55,14 +55,25 @@ Requires Python 3.11+.
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements-dev.lock
 cp .env.example .env             # then set SEC_USER_AGENT
-streamlit run app/ui/main.py     # opens at http://localhost:8501
+streamlit run app/ui/main.py     # from this folder; opens at http://localhost:8501
 ```
 
 `SEC_USER_AGENT` is a name and contact email that SEC EDGAR asks for. Without it the
 cross-check of US figures is skipped and the app says so. The other keys in `.env` belong to
 later phases. Secrets live only in `.env` and are never logged, saved or exported.
+
+The app has no login, so it accepts connections from this computer only. Streamlit reads that
+setting from this folder, so start it here; the app shows a red warning if it is exposed.
+
+The lock files pin every package with its checksum. To update them, run both commands, then the
+tests, and commit the result:
+
+```bash
+uv pip compile --universal --python-version 3.11 --generate-hashes --upgrade -o requirements.lock pyproject.toml
+uv pip compile --universal --python-version 3.11 --generate-hashes --upgrade --extra dev -o requirements-dev.lock pyproject.toml
+```
 
 **Before relying on a result:**
 
@@ -79,7 +90,7 @@ Fetched data is cached in `data/stockcheck.db`.
 | Command | Purpose | Status |
 |---|---|---|
 | `streamlit run app/ui/main.py` | Run the app | Working |
-| `pytest` | Offline test suite | Working. The phase benchmark fails until its target is met |
+| `pytest` | Offline test suite | Working |
 | `pytest -m live -s` | Checks against Yahoo and EDGAR, including the 15-second limit | Working. The EDGAR part needs `SEC_USER_AGENT` |
 | `python -m tests.benchmark.record` | Fetch the benchmark companies; `pytest` then checks phase agreement | Working |
 | `python -m app.alerts.scheduler run [--digest]` | Scheduled review check | Planned, Phase 2 |
@@ -96,6 +107,7 @@ Fetched data is cached in `data/stockcheck.db`.
 | `app/data/` | Yahoo and EDGAR sources, cache, reconciliation, provenance |
 | `app/qa/` | Data gate, citation verifier, checks for agent output |
 | `app/ui/`, `app/store/` | Streamlit pages; SQLite and background jobs |
+| `requirements*.lock` | Exact package versions with checksums |
 | `tests/` | Unit, golden, end-to-end, benchmark and live tests |
 
 ## Data sources

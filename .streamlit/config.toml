@@ -1,3 +1,7 @@
+[server]
+address = "localhost"                       # there is no login, so only this computer may connect
+allowedHosts = ["localhost", "127.0.0.1"]   # stops websites reaching the app under another name
+
 [client]
 toolbarMode = "minimal"     # no Deploy button: the app runs locally
 

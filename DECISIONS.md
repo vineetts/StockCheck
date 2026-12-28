@@ -54,3 +54,25 @@ here that is a number is in `app/defaults.toml` and can be changed in a `config.
 | 33 | Numbers in agent text written as words ("doubled", "twenty percent") | Rejected, because code cannot check them. Agents must write figures |
 | 34 | Limits of the number checks on agent text | Each number is tied to the nearest measure named before it in the clause, or after it if there is none. Unusual wording can still pass or fail wrongly, so the Phase 3 AI gatekeeper must check meaning as well |
 | 35 | No industry from the source (Macquarie), a missing year of revenue (WiseTech), or an estimated share count | A warning and a note, and Medium confidence at best. Yahoo sometimes sends these profile fields and sometimes not, so the same company can differ between runs |
+
+## Security
+
+From the security check of 2026-12-28. The app has no login.
+
+| # | Topic | Rule |
+|---|---|---|
+| S-01 | Network | Listens on localhost only and accepts only local host names (`.streamlit/config.toml`). The app shows a red warning when either setting is missing |
+| S-02 | Dependencies | `requirements.lock` and `requirements-dev.lock` pin every package with hashes for macOS, Linux and Windows. Updating is a deliberate step, described in the README |
+| S-03 | Text from outside | Escaped before it is shown as Markdown. Currencies must be three-letter codes; anything else counts as not stated |
+
+Rules for later phases, to implement and test in that phase:
+
+| # | Phase | Rule |
+|---|---|---|
+| S-10 | 2 (export/import) | A database export holds no `.env` value or other secret, tested by planting one. CSV exports neutralise cells starting with `=`, `+`, `-`, `@`, tab or carriage return |
+| S-11 | 2 (export/import) | An imported database is untrusted: open it read-only in a separate connection, check `schema_version` and table shapes before copying rows, never load extensions, never run SQL it contains |
+| S-12 | 2 (email digest) | SMTP over TLS with certificate verification. Credentials only from `.env`. Digests and desktop notifications hold tickers, alert types and links to the local app, not amounts or cost bases |
+| S-13 | 3 (agents) | Reports, news and web results are untrusted and may contain prompt injection. Agents get no tools that change state or reach the file system. Output must match its schema, every claim needs a citation verified by code, and scores and weight adjustments are range-checked. The gatekeeper is a separate call that sees claims and sources only. Poisoned test documents must be caught before Phase 3 is accepted |
+| S-14 | 3 (agents) | `ANTHROPIC_API_KEY` only from `.env`, never logged or put in the run log. The monthly budget cap also limits the cost of a manipulated run |
+| S-15 | 2 (saving) | The database file is readable only by the user's own account |
+| S-16 | 3 (agents) | Text length is capped before the number checks in `app/qa/agent_output.py`, which slow down sharply on very long repetitive text |

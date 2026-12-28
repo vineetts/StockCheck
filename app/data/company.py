@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 
 from app.data.provenance import Figure, missing, number
-from app.data.registry import major_currency
+from app.data.registry import currencies, major_currency
 from app.data.yahoo import iso
 
 PRICE_SOURCE = "Price and profile"
@@ -112,13 +112,6 @@ class Company:
         return cls(**d)
 
 
-def fin_currency_of(info: dict) -> tuple[str, str]:
-    """(price currency, reporting currency), both in major units."""
-    ccy, _ = major_currency(info.get("currency") or "")
-    fin, _ = major_currency(info.get("financialCurrency") or ccy)
-    return ccy, fin
-
-
 def build_series(statements: dict, *, source: str, urls: dict, fetched_at: str,
                  rate: float | None, fx_note: str, fin_div: int = 1) -> dict[str, Series]:
     """Map statement rows to concepts and convert money to the price currency."""
@@ -186,10 +179,7 @@ def _fill_unreported(series, concept, periods, source, fetched_at, url):
 
 def build_company(symbol: str, market_key: str, info: dict, statements: dict, forward: dict,
                   fx: dict | None, *, source: str, url, info_at: str, statements_at: str) -> Company:
-    raw_ccy = info.get("currency") or ""
-    ccy, div = major_currency(raw_ccy)
-    raw_fin = info.get("financialCurrency") or ccy
-    fin, fin_div = major_currency(raw_fin)
+    ccy, div, fin, fin_div = currencies(info)
     rate = 1.0 if fin == ccy else number((fx or {}).get("rate"))
     fx_note = f"{fin} to {ccy} at {rate:.6g} ({fx['as_of']})" if fin != ccy and rate else ""
     page = url(symbol)
@@ -206,7 +196,7 @@ def build_company(symbol: str, market_key: str, info: dict, statements: dict, fo
                 market=market_key, currency=ccy, fin_currency=fin, quote_type=info.get("quoteType") or "",
                 sector=info.get("sector") or "", industry=info.get("industry") or "",
                 summary=info.get("longBusinessSummary") or "")
-    minor = f"{raw_ccy} to {ccy}, divided by {div}" if div != 1 else ""
+    minor = f"{info['currency']} to {ccy}, divided by {div}" if div != 1 else ""
     c.facts = {
         "price": fact("price", "currentPrice", "regularMarketPrice", divide=div, note=minor),
         "high52": fact("high52", "fiftyTwoWeekHigh", divide=div, note=minor),
@@ -244,10 +234,10 @@ def balance_sheet_shares(statements: dict, source: str, fetched_at: str, url: st
 
 def _forward_eps(forward, info, ccy, div, fin, rate, fx_note, source, url, fetched_at) -> Figure:
     """Consensus EPS in the price currency. Never guesses which currency an estimate is in."""
-    eps, est_ccy = number(forward.get("eps")), forward.get("currency") or ""
+    eps = number(forward.get("eps"))
+    major, d = major_currency(forward.get("currency") or "")
     base = dict(source=source, fetched_at=fetched_at, url=url)
-    if eps is not None and est_ccy:
-        major, d = major_currency(est_ccy)
+    if eps is not None and major:
         if major == ccy:
             return Figure(eps / d, field="earnings_estimate +1y avg", **base)
         if major == fin and rate:

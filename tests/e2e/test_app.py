@@ -3,6 +3,7 @@ import threading
 import time
 
 import pytest
+from streamlit import config
 from streamlit.testing.v1 import AppTest
 
 from app.config import ROOT
@@ -25,6 +26,21 @@ def app(tmp_path, provider, monkeypatch):
 def text(at):
     kinds = ("markdown", "caption", "info", "warning", "error", "success", "subheader")
     return "\n".join(str(e.value) for k in kinds for e in getattr(at, k))
+
+
+@pytest.mark.parametrize("option, value, said", [
+    ("server.address", None, "other devices"), ("server.address", "0.0.0.0", "other devices"),
+    ("server.allowedHosts", [], "malicious websites"), ("server.allowedHosts", ["localhost", "*"], "malicious websites")])
+def test_warns_when_the_app_is_exposed(app, option, value, said):
+    """Also checks that the project's own settings are safe, because the first run uses them."""
+    before = config.get_option(option)
+    assert not [e for e in app.run().error if "no login" in e.value]
+    try:
+        config.set_option(option, value)
+        warning, = [e.value for e in app.run().error if "no login" in e.value]
+        assert said in warning
+    finally:
+        config.set_option(option, before)
 
 
 def load(at, ticker, peers=""):

@@ -59,7 +59,15 @@ def major_currency(ccy: str) -> tuple[str, int]:
     """(currency, divisor): pence become pounds, and so on."""
     if ccy in MINOR_UNITS:
         return MINOR_UNITS[ccy]
-    return (ccy or "").upper(), 1
+    # Outside text that is shown on the page, so anything but a currency code counts as not stated.
+    return (ccy.upper(), 1) if isinstance(ccy, str) and re.fullmatch(r"[A-Za-z]{3}", ccy) else ("", 1)
+
+
+def currencies(info: dict) -> tuple[str, int, str, int]:
+    """(price currency, divisor, reporting currency, divisor). Reporting currency defaults to the price currency."""
+    ccy, div = major_currency(info.get("currency") or "")
+    fin, fin_div = major_currency(info.get("financialCurrency") or "")
+    return ccy, div, fin or ccy, fin_div
 
 
 def quote_ttl(market: Market, now: datetime, open_ttl_s: int, quoted_at: float | None = None) -> float:

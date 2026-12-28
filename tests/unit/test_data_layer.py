@@ -6,7 +6,7 @@ import pytest
 from app.config import load, merge
 from app.data import yahoo
 from app.data.provenance import number
-from app.data.registry import market_of, markets, quote_ttl, to_symbol
+from app.data.registry import major_currency, market_of, markets, quote_ttl, to_symbol
 from app.data.service import DataService, _split
 from app.data.yahoo import NotFound, YahooProvider
 from app.ui.fmt import growth_label, money
@@ -300,3 +300,29 @@ def test_only_the_adapter_imports_yfinance():
     (0.0042, "0.0042 AUD"), (-0.1, "-0.1000 AUD"), (0, "0.00 AUD"), (1, "1.00 AUD"), (1234.5, "1,234.50 AUD"), (None, "not available")])
 def test_small_per_share_values_keep_their_digits(value, text):
     assert money(value, "AUD") == text
+
+
+HOSTILE = "![x](https://evil.example/a.png)"
+
+
+@pytest.mark.parametrize("raw, want", [
+    ("USD", ("USD", 1)), ("GBp", ("GBP", 100)), ("GBX", ("GBP", 100)), ("ZAc", ("ZAR", 100)), ("ILA", ("ILS", 100)),
+    (HOSTILE, ("", 1)), ("US$", ("", 1)), ("USDX", ("", 1)), ("USD\n", ("", 1)), ("", ("", 1)), (None, ("", 1)), (5, ("", 1))])
+def test_only_currency_codes_are_accepted(raw, want):
+    assert major_currency(raw) == want
+
+
+def test_hostile_currency_never_reaches_the_analysis(run, provider):
+    provider.companies["MATR"]["info"]["currency"] = HOSTILE
+    provider.companies["PEERA"]["info"]["financialCurrency"] = HOSTILE
+    provider.companies["HYPR"]["forward"] = {"eps": 1.0, "currency": HOSTILE}
+    blocked = run("MATR", ["PEERA"])
+    assert blocked.decision.label == "Blocked" and "currency" in blocked.decision.detail[0]
+    for a in (blocked, run("HYPR")):
+        assert "evil.example" not in repr(a)
+
+
+def test_peer_without_a_currency_is_left_out(service, provider):
+    del provider.companies["PEERA"]["info"]["currency"]
+    peer, = service.peers(["PEERA"])
+    assert "currency" in peer.error and not peer.multiples

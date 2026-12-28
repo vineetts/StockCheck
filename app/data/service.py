@@ -10,11 +10,11 @@ from typing import Callable
 from app.config import config
 from app.core.sector import is_bank_or_insurer
 from app.data.cache import Cache, Cached, plain_error
-from app.data.company import PRICE_SOURCE, Company, SourceStatus, balance_sheet_shares, build_company, build_series, fin_currency_of
+from app.data.company import PRICE_SOURCE, Company, SourceStatus, balance_sheet_shares, build_company, build_series
 from app.data.edgar import EdgarClient
 from app.data.provenance import Figure, calc, missing, number
 from app.data.reconcile import reconcile
-from app.data.registry import major_currency, market_of, quote_ttl
+from app.data.registry import currencies, market_of, quote_ttl
 from app.data.yahoo import NotFound, Provider, YahooProvider, iso
 
 EMPTY_STATEMENTS = {"income": {}, "balance": {}, "cashflow": {}}
@@ -101,7 +101,7 @@ class DataService:
         except Exception as exc:
             raise RuntimeError(f"{self.provider.name}: {plain_error(exc)}.") from exc
         info = info_c.payload
-        ccy, fin = fin_currency_of(info)
+        ccy, _, fin, _ = currencies(info)
 
         progress("Fetching statements, estimates and cross-checks")
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -159,7 +159,9 @@ class DataService:
     def _peer(self, symbol: str) -> Peer:
         try:
             got = self._info(symbol)
-            ccy, fin = fin_currency_of(got.payload)
+            ccy, _, fin, _ = currencies(got.payload)
+            if not ccy:
+                return Peer(symbol, symbol, {}, missing("no price currency"), "the source did not say which currency its price is in")
             rate = 1.0 if ccy == fin else self._fx(fin, ccy).payload["rate"]
             try:
                 statements = self._statements(symbol, got.payload).payload
@@ -188,9 +190,7 @@ def peer_from_info(symbol: str, info: dict, statements: dict, rate: float, provi
     fields are not used where they could mix the two. Book value comes from the balance sheet,
     because Yahoo's bookValue is per share of another class, or in another currency, for some companies.
     """
-    ccy, div = major_currency(info.get("currency") or "")
-    fin_raw = info.get("financialCurrency") or ccy
-    fin, fin_div = major_currency(fin_raw)
+    ccy, div, fin, fin_div = currencies(info)
     note = f"{fin} to {ccy} at {rate:.6g}" if fin != ccy else ""
     base = dict(source=provider.name, fetched_at=fetched_at, url=provider.url(symbol, "key-statistics"))
 
