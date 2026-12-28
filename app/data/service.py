@@ -14,7 +14,7 @@ from app.data.company import PRICE_SOURCE, Company, SourceStatus, balance_sheet_
 from app.data.edgar import EdgarClient
 from app.data.provenance import Figure, calc, missing, number
 from app.data.reconcile import reconcile
-from app.data.registry import currencies, market_of, quote_ttl
+from app.data.registry import currencies, major_currency, market_of, quote_ttl
 from app.data.yahoo import NotFound, Provider, YahooProvider, iso
 
 EMPTY_STATEMENTS = {"income": {}, "balance": {}, "cashflow": {}}
@@ -137,7 +137,7 @@ class DataService:
                           fwd.payload if fwd else {}, fx.payload if fx else None,
                           source=self.provider.name, url=self.provider.url, info_at=iso(info_c.fetched_at),
                           statements_at=iso(stm.fetched_at) if stm else "")
-        if not info.get("financialCurrency"):
+        if not major_currency(info.get("financialCurrency"))[0]:
             sources.append(SourceStatus("Reporting currency", "assumed",
                                         detail=f"not stated by the source, taken as the price currency ({ccy})"))
         c.sources = sources

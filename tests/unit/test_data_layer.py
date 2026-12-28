@@ -326,3 +326,9 @@ def test_peer_without_a_currency_is_left_out(service, provider):
     del provider.companies["PEERA"]["info"]["currency"]
     peer, = service.peers(["PEERA"])
     assert "currency" in peer.error and not peer.multiples
+
+
+@pytest.mark.parametrize("stated, assumed", [("USD", False), (None, True), ("!bad!", True)])
+def test_an_assumed_reporting_currency_is_labelled(run, provider, stated, assumed):
+    provider.companies["MATR"]["info"]["financialCurrency"] = stated
+    assert any(s.name == "Reporting currency" and s.status == "assumed" for s in run("MATR").company.sources) is assumed
