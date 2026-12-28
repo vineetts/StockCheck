@@ -92,7 +92,32 @@ def derived_loss(provider):
     setrow(provider, "MATR", "income", "EBIT", [210, 203, 197, 190])
 
 
-def test_conflicting_profit_figures_are_flagged_and_stop_a_buy(run, derived_loss):
+def test_plausible_ebit_replaces_conflicting_operating_income(run, derived_loss):
+    a = run("MATR")
+    assert a.metrics.ebit_used and a.phase.phase == 4 and a.phase.confidence == "normal"
+    assert a.metrics.v("operating_income") == 210e6 and "EBIT" in a.metrics["operating_income"].estimate
+    assert a.metrics.v("op_margin") == A(210 / 1080)
+    assert [f.value for f in a.metrics.series["operating_income"].values()] == [210e6, 203e6, 197e6, 190e6]
+    assert a.decision.label == "Buy" and a.confidence == "Medium"
+    assert any("EBIT is used instead" in n for n in a.notes) and any("EBIT is used" in g.detail for g in a.gate)
+
+
+@pytest.mark.parametrize("ebit, used", [(540, True), (541, False)])
+def test_ebit_is_used_only_up_to_half_of_revenue(run, provider, derived_loss, ebit, used):
+    setrow(provider, "MATR", "income", "EBIT", [ebit, 203, 197, 190])
+    assert run("MATR").metrics.ebit_used is used
+
+
+@pytest.mark.parametrize("info", [{"industry": None}, {"sector": "Financial Services", "industry": "Capital Markets"},
+                                  {"sector": "", "industry": "Banks - Regional"}])
+def test_ebit_is_never_used_for_financial_or_unknown_companies(run, provider, derived_loss, info):
+    provider.companies["MATR"]["info"].update(info)
+    m = run("MATR").metrics
+    assert m.op_income_conflict and not m.ebit_used
+
+
+def test_conflicting_profit_figures_are_flagged_and_stop_a_buy(run, provider, derived_loss):
+    provider.companies["MATR"]["info"]["sector"] = "Financial Services"
     a = run("MATR", ov=Overrides(phase=4, min_business=0))
     assert a.call == "Undervalued" and a.decision.label == "Watch" and "contradict" in a.decision.reason
     assert a.confidence == "Medium" and any("contradict" not in n and "negative while" in n for n in a.notes)

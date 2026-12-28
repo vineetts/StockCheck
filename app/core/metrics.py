@@ -25,6 +25,7 @@ class Metrics:
     is_software: bool = False
     missing_inputs: list[str] = field(default_factory=list)
     op_income_conflict: str = ""                    # set when the source contradicts itself on operating profit
+    ebit_used: bool = False                         # the conflict was settled by using EBIT (DECISIONS.md, entry 28)
 
     def __getitem__(self, key: str) -> Figure:
         return self.values[key]
@@ -105,6 +106,13 @@ def compute(c: Company, cfg: dict, maintenance_capex: float | None = None) -> Me
             reason = reason or f"{bn} is zero or negative"
         return calc(a.value / b.value if ok else None, f"{an} / {bn}", {an: a, bn: b},
                     reason="" if ok or not (a.ok and b.ok) else reason, period=base)
+
+    conflict = _conflict(at("operating_income"), at("ebit"), at("op_income_reported"))
+    ebit_used = bool(conflict) and _ebit_is_plausible(c, at("ebit"), at("revenue"), cfg)
+    if ebit_used:
+        # Every year, so that trends never mix two definitions.
+        S["operating_income"] = {p: f.with_(estimate="EBIT used, because Yahoo's operating income contradicts it")
+                                 for p, f in get("ebit").items()}
 
     margins = {
         "gross_margin": ratio_series(get("gross_profit"), revenue, "gross profit", "revenue"),
@@ -238,7 +246,14 @@ def compute(c: Company, cfg: dict, maintenance_capex: float | None = None) -> Me
                    is_bank=bank, is_reit=reit, is_commodity=is_commodity(c.sector, c.industry, cfg),
                    is_software=is_software(c.industry, cfg),
                    missing_inputs=[k for k, f in key_inputs.items() if not f.ok],
-                   op_income_conflict=_conflict(op, at("ebit"), at("op_income_reported")))
+                   op_income_conflict=conflict, ebit_used=ebit_used)
+
+
+def _ebit_is_plausible(c: Company, ebit: Figure, revenue: Figure, cfg: dict) -> bool:
+    """For financial companies EBIT leaves out interest, their main cost, or counts investment income."""
+    s = cfg["sector"]
+    return bool(c.industry and c.sector not in s["financial_sectors"] and not is_bank_or_insurer(c.industry, cfg)
+                and revenue.ok and revenue.value > 0 and ebit.value / revenue.value <= s["max_ebit_margin"])
 
 
 def _conflict(op: Figure, ebit: Figure, reported: Figure) -> str:

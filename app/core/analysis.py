@@ -101,7 +101,8 @@ def analyse(c: Company, peers: list | None = None, overrides: Overrides | None =
 
     conflict = m.op_income_conflict
     if conflict:
-        gate.append(data_gate.GateItem("Operating income", "warn", conflict))
+        gate.append(data_gate.GateItem("Operating income", "warn", conflict + (" EBIT is used instead." if m.ebit_used else "")))
+    if conflict and not m.ebit_used:
         if ph.confidence == "normal":
             ph.confidence = "low"
         if dec.label == "Buy":
@@ -151,7 +152,10 @@ def _notes(a: Analysis, cfg: dict) -> list[str]:
     c, m, out = a.company, a.metrics, []
     if c.quote_type and c.quote_type != "EQUITY":
         return out                  # a fund or index: none of this applies
-    if m.op_income_conflict:
+    if m.ebit_used:
+        out.append(f"{m.op_income_conflict} EBIT is used instead, in every year. It can include one-off items, so compare it "
+                   "with the annual report.")
+    elif m.op_income_conflict:
         out.append(f"{m.op_income_conflict} The phase, margins and checks may be wrong. Compare with the annual report and "
                    "set the phase yourself if needed.")
     if not c.industry:

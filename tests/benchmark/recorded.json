@@ -1,5 +1,5 @@
 {
- "recorded": "2026-12-27",
+ "recorded": "2026-12-28",
  "source": "Yahoo Finance",
  "companies": {
   "JOBY": {
@@ -206,9 +206,9 @@
    "period": "2026-03-31",
    "years": 4,
    "growth": 0.20552,
-   "op_margin": -0.0067,
+   "op_margin": 0.18374,
    "capital_return": 0.07162,
-   "margin_trend": -0.02115
+   "margin_trend": 0.07049
   },
   "WTC.AX": {
    "period": "2026-06-30",
@@ -334,9 +334,9 @@
    "period": "2026-06-30",
    "years": 4,
    "growth": 0.03623,
-   "op_margin": -0.00179,
+   "op_margin": 0.0259,
    "capital_return": 0.24212,
-   "margin_trend": -0.00274
+   "margin_trend": -0.00421
   },
   "TLS.AX": {
    "period": "2026-06-30",

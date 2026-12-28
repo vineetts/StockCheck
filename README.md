@@ -15,7 +15,7 @@ Built in the four phases of [`SPEC.md` §15](SPEC.md#15-delivery-plan):
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Core single-stock engine (numbers only), Analyse page | Built and run on live data. All tests pass, and phase detection agrees with 84% of [real benchmark companies](tests/benchmark/README.md) (target 80%). **Not accepted yet:** waiting for V to use it and confirm |
+| 1 | Core single-stock engine (numbers only), Analyse page | Built and run on live data. All tests pass, and phase detection agrees with 87% of [real benchmark companies](tests/benchmark/README.md) (target 80%). **Not accepted yet:** waiting for V to use it and confirm |
 | 2 | Saving, re-runs, review alerts, scheduler | Not started |
 | 3 | AI agents and QA gates | Not started |
 | 4 | Portfolio, candidate discovery, AU tax flags | Not started |

@@ -3,7 +3,7 @@
 Deviations from `SPEC.md`, and readings of it where it leaves something open. Everything
 here that is a number is in `app/defaults.toml` and can be changed in a `config.toml`.
 
-**Status: V has confirmed entry 4 only.** The rest are what Phase 1 does today, not yet confirmed.
+**Status: V has confirmed entries 4 and 28.** The rest are what Phase 1 does today, not yet confirmed.
 
 ## Needs a decision
 
@@ -14,13 +14,13 @@ here that is a number is in `app/defaults.toml` and can be changed in a `config.
 | 3 | Which weights do the replacement methods for banks and REITs get (§6.5.4)? | They inherit the rating of what they replace. Banks: ROE-based value takes the DCF's rating and P/B takes trailing P/FCF's. REITs: P/B takes the DCF's |
 | 5 | Should an old price stop a Buy? §11.2 puts freshness in the data gate, §10.6 allows cached data | If the price cannot be refreshed, a Buy becomes a Watch |
 | 6 | Miners' forward P/E: mid-cycle earnings (§6.5.4) or consensus (§6.4)? | Consensus when there is one, otherwise mid-cycle |
-| 28 | Yahoo works out operating income itself for some ASX companies and gets a loss where EBIT is a clear profit (Woolworths -128m against +1,853m; also Macquarie, Endeavour, Xero, Soul Patts). Use EBIT there, except for financial companies, companies with no industry given, and wherever EBIT is above 50% of revenue? That leaves out Macquarie (296% of revenue) and Soul Patts (99%) | Yahoo's figure is kept, with a warning, low phase confidence and no Buy |
 
 ## Deviations
 
 | # | Spec | Phase 1 | Why |
 |---|---|---|---|
 | 4 | §6.3: phase rules | Growth of 10% or more is phase 3 even when 40% or more of cash is paid out. An operating margin below -40% is phase 1 even when revenue is shrinking. **Confirmed by V on 2026-12-28** | The spec's rules matched 73% of [real benchmark companies](tests/benchmark/README.md), below the 80% target. These match 84% |
+| 28 | §6.2, §6.3: operating income | EBIT is used, in every year and labelled, when Yahoo worked out operating income itself and shows a loss beside a positive EBIT. Not for financial companies, companies with no industry given, or EBIT above 50% of revenue: those keep the warning, low phase confidence and no Buy. **Confirmed by V on 2026-12-28** | Yahoo shows Woolworths losing 128m beside an EBIT of 1,853m. Endeavour and Xero are alike. Left out: Macquarie (EBIT 296% of revenue) and Soul Patts (99%) |
 | 7 | §5.4: EDGAR wins | A debt gap above 25% keeps the Yahoo figure, with a warning | EDGAR debt is added up from several tags, so a large gap usually means different definitions |
 | 8 | §18: reuse the prototype's logic | Share count uses Yahoo's implied shares (all classes) before `sharesOutstanding` | The latter covers only the quoted class, which overstates EPS for companies with two classes |
 | 9 | §18: reuse the prototype's logic | "Latest" values must all come from the same year | The prototype could pair an old dividend with this year's cash flow |
